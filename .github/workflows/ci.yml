@@ -22,10 +22,11 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Syntax check CLI and Parallax runner
+      - name: Syntax check CLI, Pages Function, and smoke suite
         run: |
           node --check cli/rulesieve.mjs
-          node --check pro-pack/parallax-runner.mjs
+          node --check "functions/api/pro/[[route]].js"
+          node --check test/smoke.mjs
 
       - name: Validate leaderboard.json schema and integrity
         run: |
@@ -100,8 +101,5 @@ jobs:
             console.log("index.html hygiene & JS syntax OK.");
           '
 
-      - name: Run CLI verification smoke test
-        run: |
-          node cli/rulesieve.mjs --verify --no-color
-          node cli/rulesieve.mjs --verify --out /tmp/rs-ci-out --no-color
-          node pro-pack/parallax-runner.mjs /tmp/rs-ci-out/parallax-eval.json --dry-run --runs 2 --out /tmp/rs-ci-out/parallax-results.json --no-color
+      - name: Run CLI and Pro API end-to-end smoke test
+        run: node test/smoke.mjs

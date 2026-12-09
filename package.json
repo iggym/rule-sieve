@@ -1,23 +1,22 @@
 {
   "name": "rulesieve",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Turn AGENTS.md, CLAUDE.md, and Cursor prompt rules into verified code checks and runnable Parallax eval suites.",
   "type": "module",
   "license": "MIT",
   "homepage": "https://rule-sieve.pages.dev/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ignatiusmw/rule-sieve.git"
+    "url": "https://github.com/iggym/rule-sieve.git"
   },
   "bugs": {
-    "url": "https://github.com/ignatiusmw/rule-sieve/issues"
+    "url": "https://github.com/iggym/rule-sieve/issues"
   },
   "bin": {
     "rulesieve": "./cli/rulesieve.mjs"
   },
   "files": [
     "cli/rulesieve.mjs",
-    "pro-pack/",
     "LICENSE",
     "README.md"
   ],
@@ -38,6 +37,7 @@
   ],
   "scripts": {
     "audit": "node cli/rulesieve.mjs --verify",
-    "check": "node --check cli/rulesieve.mjs && node --check pro-pack/parallax-runner.mjs"
+    "check": "node --check cli/rulesieve.mjs && node --check \"functions/api/pro/[[route]].js\" && node --check test/smoke.mjs",
+    "test": "node test/smoke.mjs"
   }
 }

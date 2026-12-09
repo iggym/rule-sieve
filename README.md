@@ -1,71 +1,234 @@
 # RuleSieve
 
-**Turn agent prompt rules into verified code checks.**
+> **Prompts are for judgment. Linters are for rules.**
 
-Live Public OSS Leaderboard & Workbench: **[https://rule-sieve.pages.dev/](https://rule-sieve.pages.dev/)**
+Every `AGENTS.md`, `CLAUDE.md`, and `.cursorrules` file starts with good intentions and ends up stuffed with things a linter already knows how to catch: *"never use `any`"*, *"no `console.log`"*, *"use `===`"*, *"don't leave `TODO`s"*. You pay tokens for those lines on every single agent turn, and the model still forgets them half the time.
 
-RuleSieve audits `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, and `.cursor/rules/*` files to separate deterministic lint checks (which belong in ESLint, Biome, Ruff, or CI) from genuine architectural judgment rules (which belong in lean prompts verified with With/Without A/B evals).
+**RuleSieve** sifts your agent instruction file into three buckets:
+
+| Bucket | What belongs here | What RuleSieve does with it |
+| :--- | :--- | :--- |
+| **Shift to Code** | Formatting, imports, banned APIs, `any`, `console.log`, `==` vs `===`, secrets | Generates real **ESLint / Biome / Ruff / ripgrep** checks, verifies them against a failing fixture using your local linter, and removes the line from your prompt |
+| **Keep & Eval** | Architecture boundaries, migration safety, UX taste, domain judgment | Keeps the rule in your prompt and builds a runnable **With-Rule vs. Without-Rule A/B eval suite** (`parallax-eval.json`) to prove it actually changes agent behavior |
+| **Prune** | Generic filler (*"write clean code"*, *"be concise"*, *"follow best practices"*) | Flags zero-signal fluff that burns context window tokens without moving the needle |
+
+**Live Workbench & Public OSS Leaderboard:** [https://rule-sieve.pages.dev/](https://rule-sieve.pages.dev/)
 
 ---
 
-## Two Surfaces, Zero Dependencies
+## 10-Second Quickstart (Zero Install, Zero Dependencies)
 
-### 1. Public OSS Leaderboard & Browser Workbench (`index.html`)
-Open **[https://rule-sieve.pages.dev/](https://rule-sieve.pages.dev/)** to:
-- Compare **15 widely used open-source repositories** ranked by deterministic Code %, Prompt %, and Tokens Wasted/Run, with 1-click full audit inspection.
-- Auto-audit any public GitHub repository via URL parameter:
-  ```text
-  https://rule-sieve.pages.dev/?repo=vercel/next.js/blob/canary/AGENTS.md
-  ```
-- Toggle individual rules live between `Enforce in code`, `Keep in prompt`, and `Delete` with real-time ratio bar, sieve flow, token savings, and `1200x630` Canvas PNG score card updates.
-- Export a free 7-file cleaned PR bundle (`AGENTS.cleaned.md`, ESLint & Biome configs, CI script, unified patch, `parallax-eval.json`, and README badge).
-
-### 2. Zero-Dependency Local CLI (`cli/rulesieve.mjs`)
-Run locally inside any private repository using Node.js `>=18` built-ins only (`node:fs`, `node:path`, `node:child_process`) with **zero cloning and zero `node_modules` required**:
+Run RuleSieve directly on any local repository with Node.js 18+:
 
 ```bash
-# Run directly in any private repo over HTTPS (Node >=18, zero npm/git required)
-curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify
+# Audit your repo's rule file (AGENTS.md, CLAUDE.md, .cursorrules, etc.)
+curl -fsSL https://raw.githubusercontent.com/iggym/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module -
 
-# Audit a specific rule file
-curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - ./AGENTS.md
+# Audit AND verify generated checks against your local ESLint / Biome / Ruff
+curl -fsSL https://raw.githubusercontent.com/iggym/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify
 
-# Export cleaned rules, repo-accurate check configs, and runnable parallax-eval.json
-curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify --out ./rulesieve-out
-
-# Or download once into your repo and run locally
-curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs -o rulesieve.mjs
-node rulesieve.mjs --verify --json --max-code 0
+# Export cleaned prompt file, linter configs, patch, and Parallax eval suite
+curl -fsSL https://raw.githubusercontent.com/iggym/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify --out .rulesieve-out
 ```
 
-**What `cli/rulesieve.mjs` does automatically:**
-- Detects `package.json`, ESLint (`eslint.config.*` flat vs `.eslintrc*` legacy), Biome (`biome.json`), TypeScript (`tsconfig.json`), Python/Ruff (`pyproject.toml`), and rule files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.cursor/rules/*`).
-- Generates temporary failing fixtures for every deterministic rule and executes your local linter (`eslint`, `biome`, `ruff`, `rg`, or built-in Node verifier) to prove each check actually catches the violation.
-- Outputs `<file>.cleaned.<ext>`, repo-matched linter configs, executable `ci-rulesieve-checks.sh`, and a runnable `parallax-eval.json` (3 domain-tailored test cases + weighted rubric per judgment rule).
+Or save a local copy:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/iggym/rule-sieve/main/cli/rulesieve.mjs -o rulesieve.mjs
+node rulesieve.mjs --verify --out .rulesieve-out
+```
 
 ---
 
-## Submit Your Repo to the Public Leaderboard
+## Before and After
 
-Want to benchmark your open-source repository on **[rule-sieve.pages.dev](https://rule-sieve.pages.dev/)**?
+**Before (`AGENTS.md`, 6 rules, ~110 tokens/run):**
 
-1. Run `curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify --json` on your repo's rule file.
-2. Open a pull request adding your entry to [`leaderboard.json`](./leaderboard.json) (see [`CONTRIBUTING.md`](./CONTRIBUTING.md) for the exact schema). GitHub Actions validates every leaderboard PR automatically.
+```markdown
+# AGENTS.md
+- Never use `any` in TypeScript files.
+- Always use `===` instead of `==`.
+- Do not leave `console.log` statements in production code.
+- Write clean, maintainable, well-documented code.
+- Explain database migration rollback risks before editing schema files.
+- Prefer small, reversible PRs over sweeping rewrites.
+```
+
+**After running `node rulesieve.mjs --verify --out .rulesieve-out`:**
+
+1. `AGENTS.cleaned.md` keeps only the **2 judgment rules** (migration rollback risks, small reversible PRs), cutting ~67% of prompt rules.
+2. `eslint.rulesieve.config.mjs` / `biome.rulesieve.json` / `ci-rulesieve-checks.sh` enforce `@typescript-eslint/no-explicit-any`, `eqeqeq`, and `no-console` deterministically on every commit, verified against a temporary failing fixture with your local linter.
+3. `parallax-eval.json` gives you 3 test cases and a 0-100 rubric for each of the 2 remaining judgment rules so you can measure their real behavioral lift.
 
 ---
 
-## Pro CI & Eval Pack ($29 one-time)
+## Supported Rule Files & Detected Toolchains
 
-Browser audits, PNG score cards, cleaned ZIP exports, and `cli/rulesieve.mjs` are free and MIT-licensed. Teams adopting RuleSieve across pull requests can grab the **Pro CI & Eval Pack** (`pro-pack/`):
+RuleSieve automatically scans the repository root and common agent directories:
 
-- **GitHub Action PR Gate (`pro-pack/rulesieve-guard.yml`):** Automatically audits PRs touching `AGENTS.md` / `CLAUDE.md` / `.cursorrules` and posts an in-place PR comment flagging lintable rules and wasted tokens.
-- **Parallax Multi-Run Eval Runner (`pro-pack/parallax-runner.mjs`):** Runs repeated With-Rule vs. Without-Rule A/B trials (`--runs 3`) across every judgment rule in `parallax-eval.json` and outputs `KEEP` / `REFINE` / `DELETE` verdicts with delta scores and standard deviation.
-- **Unlimited in-browser A/B evals:** Activated directly via the **Pro CI Pack** button at [https://rule-sieve.pages.dev/](https://rule-sieve.pages.dev/).
+- `AGENTS.md`, `AGENTS.override.md`
+- `CLAUDE.md`, `.claude/CLAUDE.md`
+- `.cursorrules`, `.cursor/rules/*`
+- `.windsurfrules`, `.clinerules`, `.clinerules/*`
+- `GEMINI.md`, `.github/copilot-instructions.md`
 
-See [`pro-pack/README.md`](./pro-pack/README.md) for drop-in CI and eval runner instructions.
+It reads your project configuration (`package.json`, `eslint.config.*`, `.eslintrc*`, `biome.json`, `biome.jsonc`, `ruff.toml`, `pyproject.toml`, `tsconfig.json`) so generated checks match the tools you already run.
 
 ---
 
-## License
+## CLI Reference
 
-[MIT](./LICENSE)
+| Flag | Description |
+| :--- | :--- |
+| `--file <path>` | Audit a specific rule file instead of auto-discovering |
+| `--verify` | Synthesize temporary failing fixtures and run your local ESLint / Biome / Ruff to confirm each generated check catches violations |
+| `--out <dir>` | Write cleaned rule file, linter configs, `ci-rulesieve-checks.sh`, `rulesieve.patch`, and `parallax-eval.json` into `<dir>` |
+| `--max-code <n>` | Exit with code `1` if more than `<n>` lintable rules remain in the prompt file |
+| `--fail-on-code` | Shortcut for `--max-code 0` (ideal for CI gates) |
+| `--json` | Print machine-readable JSON audit report to stdout |
+| `--leaderboard-entry <owner/repo>` | Output a schema-valid JSON entry ready to paste into [`leaderboard.json`](./leaderboard.json) |
+| `--no-color` | Disable ANSI terminal colors |
+| `-h`, `--help` | Print CLI usage and exit |
+
+### Generated Artifacts (`--out <dir>`)
+
+| File | Purpose |
+| :--- | :--- |
+| `<FILE>.cleaned.md` | Prompt file with lintable and generic rules stripped, preserving judgment rules |
+| `eslint.rulesieve.config.mjs` | Ready-to-merge ESLint flat config rules |
+| `biome.rulesieve.json` | Ready-to-merge Biome linter rules |
+| `ci-rulesieve-checks.sh` | Standalone `ripgrep` shell gate for rules without an AST linter plugin |
+| `rulesieve.patch` | Unified diff (`git apply` ready) for the cleaned prompt file |
+| `parallax-eval.json` | Canonical `parallax.eval.v1` suite with test cases and grading rubrics for remaining judgment rules |
+
+---
+
+## Free CI Gate (GitHub Actions)
+
+Block new lintable rules from creeping back into `AGENTS.md` using a 10-line workflow:
+
+```yaml
+name: RuleSieve Check
+on: [pull_request]
+jobs:
+  rulesieve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Fail if lintable rules exist in prompt files
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/iggym/rule-sieve/main/cli/rulesieve.mjs \
+            | node --input-type=module - --fail-on-code --no-color
+```
+
+---
+
+## Web Workbench (`https://rule-sieve.pages.dev/`)
+
+The single-file web workbench requires no login for core workflows:
+
+- **Public OSS Leaderboard:** Browse and inspect real-world rule audits across popular open-source repositories.
+- **Interactive Rule Sieve:** Paste any `AGENTS.md` / `CLAUDE.md` / `.cursorrules` or load a public GitHub repo URL to classify every rule line-by-line.
+- **With/Without A/B Evals:** Run 1 free A/B eval out of the box, or connect your own Gemini or Groq API key (stored locally in `localStorage`) for BYOK runs.
+- **Free 7-File PR ZIP Export:** Download cleaned markdown, ESLint config, Biome config, `ci-rulesieve-checks.sh`, `rulesieve.patch`, `parallax-eval.json`, and a README badge in one click.
+- **PNG Score Card:** Render and copy/download a shareable Canvas score card of your Enforcement Score and tokens saved per run.
+
+---
+
+## Submit Your Repo to the Public OSS Leaderboard
+
+1. Generate a schema-valid entry from your repository root:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/iggym/rule-sieve/main/cli/rulesieve.mjs \
+     | node --input-type=module - --leaderboard-entry owner/repo
+   ```
+
+2. Open [`leaderboard.json`](https://github.com/iggym/rule-sieve/edit/main/leaderboard.json), append the JSON object to the `repos` array, and open a pull request.
+3. GitHub Actions validates the schema, uniqueness, and copy hygiene automatically. Once merged, your repo appears live on `rule-sieve.pages.dev`.
+
+---
+
+## Pro CI & Eval Pack ($29 One-Time)
+
+Teams that want automated PR enforcement, cleanup PR generation, and multi-run statistical evals across CI can unlock the **Pro CI & Eval Pack** directly in the workbench via Stripe Checkout.
+
+### What Is Included
+
+| File / Capability | What It Does |
+| :--- | :--- |
+| `.github/workflows/rulesieve-guard.yml` | Self-contained PR gate that audits changed rule files, posts a summary comment on the pull request, and enforces `--max-code` budgets |
+| `.github/workflows/rulesieve-autopr.yml` + `scripts/rulesieve-autopr.mjs` | Weekly or on-demand cleanup bot (`--dry-run`, `--apply`, `--open-pr`) that shifts newly added lintable rules into ESLint/Biome/CI checks and opens a PR |
+| `scripts/parallax-runner.mjs` | Multi-run With-Rule vs. Without-Rule statistical eval runner supporting `RULESIEVE_PRO_KEY` hosted evals, Gemini, Groq, OpenAI, Anthropic, and `--dry-run` CI smoke tests |
+| `scripts/install-pro-pack.mjs` | One-command repo installer that copies workflows and scripts cleanly |
+| **Portable `RSPRO-1` License Key** | HMAC-SHA256 signed key verified by `/api/pro/verify`, restorable across devices by key or checkout email, and usable in CI via `RULESIEVE_PRO_KEY` |
+| **Unlimited In-Browser A/B Evals** | Removes the 1-free-eval browser cap (uses your BYOK key or the hosted Pro eval endpoint when configured) |
+
+---
+
+## Architecture & Self-Hosting (Cloudflare Pages)
+
+RuleSieve is built with zero npm runtime dependencies:
+
+```
+rule-sieve/
+├── index.html                      # Single-file web workbench, leaderboard, PNG score card, Pro dialog
+├── leaderboard.json                # Public OSS Agent-Rules Leaderboard dataset
+├── cli/
+│   └── rulesieve.mjs               # Zero-dependency Node >=18 CLI
+├── functions/
+│   └── api/pro/[[route]].js        # Cloudflare Pages Function (Stripe Checkout, RSPRO-1 keys, Pro bundle, hosted eval)
+└── test/
+    └── smoke.mjs                   # Zero-dependency end-to-end test suite
+```
+
+### Cloudflare Pages Environment Variables
+
+To run the Pro backend on your own Cloudflare Pages deployment, configure these environment variables in **Settings -> Environment variables**:
+
+| Variable | Required | Purpose |
+| :--- | :--- | :--- |
+| `STRIPE_SECRET_KEY` | For live checkout | Stripe secret key (`sk_live_...` or `sk_test_...`) used to create Checkout Sessions, verify `session_id`s, and look up purchases by checkout email |
+| `PRO_LICENSE_SECRET` | Recommended | Dedicated HMAC-SHA256 secret for signing/verifying `RSPRO-1` keys (falls back to `STRIPE_SECRET_KEY` if unset) |
+| `PRO_ADMIN_TOKEN` | Optional | Bearer token for `POST /api/pro/mint` to issue complimentary/team keys via API (falls back to `STRIPE_SECRET_KEY`) |
+| `GEMINI_API_KEY` / `GROQ_API_KEY` / `OPENAI_API_KEY` | Optional | Enables hosted With/Without A/B evals via `POST /api/pro/eval` for Pro license holders |
+| `STRIPE_PAYMENT_LINK` | Optional | Static Stripe Payment Link fallback if you prefer not to use Checkout Sessions |
+| `PRO_PACK_UPSTREAM_URL` | Optional | Override URL if you host custom Pro pack artifacts externally |
+
+### Minting a Team License Key (Admin)
+
+```bash
+curl -sS -X POST https://rule-sieve.pages.dev/api/pro/mint \
+  -H "Authorization: Bearer $PRO_ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"team@company.com","note":"team-seat"}'
+```
+
+---
+
+## Local Verification & Testing
+
+```bash
+# Syntax check CLI, Pages Function, and smoke suite
+npm run check
+
+# Run full 36-check end-to-end smoke suite (CLI, leaderboard entry, Pro API, generated Pro pack, Parallax runner)
+npm test
+```
+
+---
+
+## Privacy
+
+- All browser audits, rule edits, BYOK keys, and PNG score cards run 100% locally in your browser.
+- The local CLI never uploads your source code or proprietary rule files anywhere.
+- Only explicit clicks on **"Share to Leaderboard"** or opt-in anonymized pattern contributions send summary metadata.
+
+## Contributing & License
+
+Contributions are welcome! See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for leaderboard PR instructions and code hygiene rules.
+
+Released under the [MIT License](./LICENSE).

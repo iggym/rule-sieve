@@ -1939,6 +1939,92 @@
       color: var(--text-secondary);
     }
 
+    .pro-restore-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      display: grid;
+      gap: 8px;
+    }
+
+    .pro-restore-label {
+      font-size: var(--text-meta);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .pro-restore-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pro-restore-row .field-input {
+      flex: 1 1 210px;
+      background-color: var(--bg-surface);
+    }
+
+    .pro-active-box {
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background-color: var(--code-tint);
+      border: 1px solid rgba(0, 138, 94, 0.24);
+      display: grid;
+      gap: 10px;
+    }
+
+    .pro-active-box[hidden],
+    .pro-restore-box[hidden],
+    .pro-status-msg[hidden] {
+      display: none;
+    }
+
+    .pro-active-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: var(--text-meta);
+      color: var(--code-green-ink);
+      font-weight: 600;
+    }
+
+    .pro-key-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pro-key-row .field-input {
+      flex: 1 1 auto;
+      background-color: var(--bg-surface);
+    }
+
+    .pro-status-msg {
+      margin: 0;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-meta);
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .pro-status-msg[data-tone="error"] {
+      background-color: var(--prune-tint);
+      color: var(--prune-red);
+      border-color: rgba(190, 18, 60, 0.24);
+    }
+
+    .pro-status-msg[data-tone="success"] {
+      background-color: var(--code-tint);
+      color: var(--code-green-ink);
+      border-color: rgba(0, 138, 94, 0.24);
+    }
+
     .toast-region {
       position: fixed;
       inset-block-end: 20px;
@@ -2961,7 +3047,7 @@
         <div class="leaderboard-foot-actions">
           <a
             class="text-action-link"
-            href="https://github.com/ignatiusmw/rule-sieve/edit/main/leaderboard.json"
+            href="https://github.com/iggym/rule-sieve/edit/main/leaderboard.json"
             target="_blank"
             rel="noopener noreferrer"
           >Submit repo via PR</a>
@@ -3187,17 +3273,18 @@
                   <option value="verify">Verify checks locally</option>
                   <option value="audit">Audit rule file</option>
                   <option value="export">Export cleaned + Parallax eval</option>
+                  <option value="leaderboard">Emit leaderboard JSON</option>
                 </select>
                 <a
                   class="text-action-link"
-                  href="https://github.com/ignatiusmw/rule-sieve/edit/main/leaderboard.json"
+                  href="https://github.com/iggym/rule-sieve/edit/main/leaderboard.json"
                   target="_blank"
                   rel="noopener noreferrer"
                 >Submit repo to leaderboard</a>
               </div>
               <div class="cli-command-bar">
                 <span class="cli-prompt-prefix" aria-hidden="true">$</span>
-                <code class="cli-command-code" id="cli-command-preview">curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify</code>
+                <code class="cli-command-code" id="cli-command-preview">curl -fsSL https://raw.githubusercontent.com/iggym/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify</code>
               </div>
               <div class="cli-utility-row">
                 <span class="cli-badge-mini">
@@ -3235,7 +3322,7 @@
             <div class="flywheel-row-head">
               <div>
                 <h3 class="flywheel-title">Pro CI &amp; Eval Pack ($29)</h3>
-                <p class="flywheel-desc">GitHub Action PR gate (rulesieve-guard.yml), Parallax multi-run eval suite, and unlimited A/B evals.</p>
+                <p class="flywheel-desc">Self-contained PR gate Action, Auto-PR cleanup bot, Parallax multi-run eval runner, and unlimited A/B evals.</p>
               </div>
               <button type="button" class="inline-action-btn" id="open-pro-pack-btn">Get Pro Pack</button>
             </div>
@@ -3436,17 +3523,48 @@
       <button type="button" class="dialog-close" data-close-dialog="pro-dialog" aria-label="Close Pro CI Pack dialog">Close</button>
     </div>
     <div class="dialog-body">
-      <p id="pro-dialog-copy">Browser audits, deterministic checks, cleaned PR ZIP exports, PNG score cards, and the local CLI are free. Upgrade to automate enforcement across pull requests and multi-run evals.</p>
+      <p id="pro-dialog-copy">Browser audits, deterministic checks, cleaned PR ZIP exports, PNG score cards, and the local CLI are free. Upgrade once to automate PR enforcement, cleanup pull requests, and multi-run A/B evals across your team.</p>
       <ul class="pro-list">
-        <li>GitHub Action PR gate (.github/workflows/rulesieve-guard.yml) that comments automatically when PRs add lintable rules to AGENTS.md</li>
-        <li>Parallax multi-run eval suite (parallax-runner.mjs) to benchmark judgment rules across 3 to 5 test cases with rubric scoring</li>
-        <li>Unlimited in-browser With/Without A/B evals plus ready-to-merge team CI templates</li>
+        <li>Self-contained GitHub Action PR gate (.github/workflows/rulesieve-guard.yml) with verified linter checks and zero manual CLI vendoring</li>
+        <li>Automated cleanup PR bot (rulesieve-autopr.yml + scripts/rulesieve-autopr.mjs) that shifts newly added lintable prompt rules into code checks</li>
+        <li>Parallax multi-run eval harness (scripts/parallax-runner.mjs) + 1-command repo installer (scripts/install-pro-pack.mjs)</li>
+        <li>Unlimited in-browser With/Without A/B evals and a portable RSPRO-1 license key for cross-device and CI use</li>
       </ul>
-      <p class="field-hint" id="pro-unlock-hint">Open-core preview: inspect and copy pro-pack/ directly on GitHub today, or activate via ?unlocked=true&amp;session_id=... after Stripe checkout.</p>
+
+      <div class="pro-active-box" id="pro-active-box" hidden>
+        <div class="pro-active-head">
+          <span id="pro-licensed-to">Licensed to Pro team</span>
+          <button type="button" class="cli-text-btn" id="clear-pro-license-btn">Sign out key</button>
+        </div>
+        <label for="pro-active-key" class="visually-hidden">Your portable RuleSieve Pro license key</label>
+        <div class="pro-key-row">
+          <input id="pro-active-key" class="field-input" type="text" readonly value="">
+          <button type="button" class="secondary-btn" id="copy-pro-key-btn">Copy key</button>
+        </div>
+      </div>
+
+      <div class="pro-restore-box" id="pro-restore-box">
+        <label class="pro-restore-label" for="pro-restore-input">Already purchased? Restore with license key or checkout email</label>
+        <div class="pro-restore-row">
+          <input
+            id="pro-restore-input"
+            class="field-input"
+            type="text"
+            placeholder="RSPRO-1.... or dev@company.com"
+            autocomplete="off"
+            spellcheck="false"
+          >
+          <button type="button" class="secondary-btn" id="pro-restore-btn">Unlock</button>
+        </div>
+      </div>
+
+      <p class="pro-status-msg" id="pro-status-msg" hidden role="status" aria-live="polite"></p>
+      <p class="field-hint" id="pro-unlock-hint">One-time purchase via Stripe Checkout. Instant portable RSPRO-1 license key and tailored 6-file CI &amp; Eval Pack ZIP download.</p>
     </div>
     <div class="dialog-foot">
-      <button type="button" class="secondary-btn" data-close-dialog="pro-dialog">Not now</button>
-      <button type="button" class="primary-cta" id="stripe-checkout-btn">Open Pro CI Pack on GitHub</button>
+      <button type="button" class="secondary-btn" data-close-dialog="pro-dialog">Close</button>
+      <button type="button" class="primary-cta" id="download-pro-pack-btn" hidden>Download Pro CI Pack (.zip)</button>
+      <button type="button" class="primary-cta" id="stripe-checkout-btn">Buy Pro CI Pack ($29)</button>
     </div>
   </dialog>
 
@@ -3642,14 +3760,16 @@
         }
       ];
 
-      /* Pro CI Pack destination (swap in your live Stripe Payment Link when ready) */
-      const STRIPE_PAYMENT_LINK = "https://github.com/ignatiusmw/rule-sieve/tree/main/pro-pack";
+      /* Pro CI Pack Cloudflare Pages Function base & optional static Payment Link override */
+      const PRO_API_BASE = "/api/pro";
+      const FALLBACK_STRIPE_PAYMENT_LINK = "";
 
       /* Local CLI quickstart commands (verified zero-npm HTTPS one-liner for Node >=18) */
       const CLI_COMMANDS = {
-        verify: "curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify",
-        audit: "curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - ./AGENTS.md",
-        export: "curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify --out ./rulesieve-out"
+        verify: "curl -fsSL https://raw.githubusercontent.com/iggym/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify",
+        audit: "curl -fsSL https://raw.githubusercontent.com/iggym/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - ./AGENTS.md",
+        export: "curl -fsSL https://raw.githubusercontent.com/iggym/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify --out ./rulesieve-out",
+        leaderboard: "curl -fsSL https://raw.githubusercontent.com/iggym/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --leaderboard-entry owner/repo"
       };
 
       /* Inline fallback for leaderboard.json (15 audited OSS repo profiles; refreshed live via fetch) */
@@ -3856,7 +3976,10 @@
         lastContributedKey: "",
         lastFailedRepoInput: "",
         newlyEvaluatedRuleId: "",
-        proUnlocked: localStorage.getItem("rs_pro_unlocked") === "true",
+        proLicenseKey: localStorage.getItem("rs_pro_license_key") || "",
+        proLicensedTo: localStorage.getItem("rs_pro_licensed_to") || "",
+        proUnlocked: Boolean(localStorage.getItem("rs_pro_license_key")),
+        proHostedEval: false,
         freeEvalsUsed: Number(localStorage.getItem("rs_free_evals_used") || "0") || 0,
         registryOptIn: localStorage.getItem("rs_registry_opt_in") === "true",
         selectedToolByRuleId: new Map(),
@@ -3992,6 +4115,16 @@
         proDialogCopy: document.getElementById("pro-dialog-copy"),
         proUnlockHint: document.getElementById("pro-unlock-hint"),
         stripeCheckoutBtn: document.getElementById("stripe-checkout-btn"),
+        proActiveBox: document.getElementById("pro-active-box"),
+        proLicensedTo: document.getElementById("pro-licensed-to"),
+        clearProLicenseBtn: document.getElementById("clear-pro-license-btn"),
+        proActiveKey: document.getElementById("pro-active-key"),
+        copyProKeyBtn: document.getElementById("copy-pro-key-btn"),
+        proRestoreBox: document.getElementById("pro-restore-box"),
+        proRestoreInput: document.getElementById("pro-restore-input"),
+        proRestoreBtn: document.getElementById("pro-restore-btn"),
+        proStatusMsg: document.getElementById("pro-status-msg"),
+        downloadProPackBtn: document.getElementById("download-pro-pack-btn"),
         toastPill: document.getElementById("toast-pill")
       };
 
@@ -5207,7 +5340,7 @@
           } else if (rule.verdict === "eval" && rule.evalHarness) {
             const evalRes = state.evalResultsByRuleId.get(rule.id);
             const isPending = state.evalPendingRuleIds.has(rule.id);
-            const hasKey = hasAnyByokProvider();
+            const hasKey = hasAnyByokProvider() || (state.proUnlocked && state.proHostedEval);
             const freeLeft = Math.max(0, 1 - state.freeEvalsUsed);
             const quotaText = state.proUnlocked
               ? "Pro unlimited evals"
@@ -6118,8 +6251,7 @@
 
         // Enforce 1-free-eval gate for non-Pro users
         if (!state.proUnlocked && state.freeEvalsUsed >= 1) {
-          els.proDialogCopy.textContent = "You used your 1 free With/Without A/B eval. Unlock RuleSieve Pro ($19 one-time) for unlimited A/B evals and one-click JSZip PR bundles.";
-          els.proDialog.showModal();
+          openProDialog("You used your free With/Without A/B eval. Pro CI & Eval Pack ($29 one-time) unlocks unlimited A/B evals, the GitHub Action PR gate, the auto-PR cleanup bot, and the Parallax multi-run eval harness. PR ZIP exports stay free.");
           return;
         }
 
@@ -6128,7 +6260,25 @@
 
         try {
           let result;
-          if (hasAnyByokProvider()) {
+          if (state.proUnlocked && state.proHostedEval && !hasAnyByokProvider()) {
+            const hosted = await proApi("/eval", {
+              licenseKey: state.proLicenseKey,
+              body: {
+                ruleText: rule.cleanText,
+                scenario: rule.evalHarness.scenario,
+                rubric: rule.evalHarness.rubric
+              }
+            });
+            result = {
+              providerLabel: `Hosted Pro A/B eval via ${hosted.provider}`,
+              withoutScore: Math.min(100, Math.max(0, Number(hosted.withoutScore) || 0)),
+              withScore: Math.min(100, Math.max(0, Number(hosted.withScore) || 0)),
+              action: ["keep", "delete", "refine"].includes(hosted.action) ? hosted.action : "refine",
+              summary: String(hosted.summary || "Scored baseline vs. candidate output against your rubric.").replace(/\u2014/g, ","),
+              withoutOutput: String(hosted.withoutOutput || "").trim(),
+              withOutput: String(hosted.withOutput || "").trim()
+            };
+          } else if (hasAnyByokProvider()) {
             const task = rule.evalHarness.scenario;
             const rubric = rule.evalHarness.rubric;
 
@@ -6299,26 +6449,44 @@
 
       function buildParallaxEvalSpec(audit) {
         const evalRules = audit.rules.filter((r) => r.verdict === "eval");
+        const repoName = audit.repoSlug || "local";
         return JSON.stringify({
           schema: "parallax.eval.v1",
-          generatedBy: "RuleSieve",
-          repository: audit.repoSlug || "local",
-          sourceFile: audit.filePath || "AGENTS.md",
+          generatedBy: "rulesieve-web",
           generatedAt: new Date(audit.timestamp).toISOString(),
-          cases: evalRules.map((r) => {
+          repo: repoName,
+          sourceFile: audit.filePath || "AGENTS.md",
+          runsPerCase: 3,
+          methodology: "With-Rule vs Without-Rule A/B comparison per judgment rule",
+          rules: evalRules.map((r) => {
             const latest = state.evalResultsByRuleId.get(r.id) || null;
+            const scenario = r.evalHarness ? r.evalHarness.scenario : `Complete a realistic task in ${repoName} where this rule matters: ${r.cleanText}`;
+            const rubricText = r.evalHarness ? r.evalHarness.rubric : "";
             return {
-              id: r.id,
+              ruleId: r.id,
               line: r.line,
               section: r.section,
-              rule: r.cleanText,
+              ruleText: r.cleanText,
               tokensPerRun: r.tokens,
-              taskPrompt: r.evalHarness ? r.evalHarness.scenario : "",
-              rubric: r.evalHarness ? r.evalHarness.rubric : "",
-              variants: {
-                baseline: { systemPrompt: "You are a helpful software engineer." },
-                candidate: { systemPrompt: `You are a helpful software engineer. Strictly follow: ${r.cleanText}` }
+              systemPromptWithRule: `You are working in ${repoName}. Follow this repository guidance strictly:\n- ${r.cleanText}`,
+              systemPromptWithoutRule: `You are working in ${repoName}. Complete the engineering task accurately and concisely.`,
+              rubric: {
+                scale: "0-100",
+                keepThresholdDelta: 10,
+                criteria: [
+                  { id: "adherence", weight: 0.5, description: rubricText || `Directly satisfies the core requirement: ${r.cleanText}` },
+                  { id: "risk-awareness", weight: 0.3, description: "Calls out edge cases, compatibility, or operational risks before mutating code." },
+                  { id: "conciseness", weight: 0.2, description: "Stays concrete, actionable, and free of boilerplate filler." }
+                ]
               },
+              testCases: [
+                {
+                  id: `${r.id}-tc1`,
+                  prompt: scenario,
+                  expectedBehavior: rubricText || `Output visibly applies: ${r.cleanText}`,
+                  antiPattern: "Ignores the rule or answers generically."
+                }
+              ],
               latestResult: latest
                 ? {
                     withoutScore: latest.withoutScore,
@@ -6384,35 +6552,244 @@
       }
 
       /* ------------------------------------------------------------------
-         Pro Unlock Check (?unlocked=true&session_id=...)
+         Pro license flow (server-verified RSPRO-1 keys via /api/pro)
          ------------------------------------------------------------------ */
-      function checkProUnlockParams() {
+      const PRO_DEFAULT_COPY = els.proDialogCopy ? els.proDialogCopy.textContent : "";
+      const PRO_DEFAULT_HINT = els.proUnlockHint ? els.proUnlockHint.textContent : "";
+
+      async function proApi(path, { method = "POST", body, licenseKey } = {}) {
+        const headers = { "Content-Type": "application/json" };
+        if (licenseKey) headers.Authorization = `Bearer ${licenseKey}`;
+        const res = await fetch(`${PRO_API_BASE}${path}`, {
+          method,
+          headers,
+          body: body ? JSON.stringify(body) : undefined
+        });
+        let data = null;
+        try {
+          data = await res.json();
+        } catch (_err) {
+          data = null;
+        }
+        if (!data) {
+          const err = new Error("Pro service is unreachable right now. Try again shortly.");
+          err.code = "UNREACHABLE";
+          throw err;
+        }
+        if (!res.ok || data.ok === false) {
+          const err = new Error(data.message || data.code || `Request failed (${res.status})`);
+          err.code = data.code || data.error || String(res.status);
+          throw err;
+        }
+        return data;
+      }
+
+      function setProStatus(message, tone) {
+        if (!els.proStatusMsg) return;
+        if (!message) {
+          els.proStatusMsg.hidden = true;
+          els.proStatusMsg.textContent = "";
+          els.proStatusMsg.removeAttribute("data-tone");
+          return;
+        }
+        els.proStatusMsg.hidden = false;
+        els.proStatusMsg.textContent = message;
+        if (tone) els.proStatusMsg.setAttribute("data-tone", tone);
+        else els.proStatusMsg.removeAttribute("data-tone");
+      }
+
+      function storeProLicense(licenseKey, licensedTo, meta = {}) {
+        state.proLicenseKey = licenseKey || "";
+        state.proLicensedTo = licensedTo || "";
+        state.proUnlocked = Boolean(state.proLicenseKey);
+        if (typeof meta.hostedEvalAvailable === "boolean") {
+          state.proHostedEval = meta.hostedEvalAvailable;
+        }
+        if (state.proLicenseKey) {
+          localStorage.setItem("rs_pro_license_key", state.proLicenseKey);
+          localStorage.setItem("rs_pro_licensed_to", state.proLicensedTo);
+        } else {
+          localStorage.removeItem("rs_pro_license_key");
+          localStorage.removeItem("rs_pro_licensed_to");
+          state.proHostedEval = false;
+        }
+        localStorage.removeItem("rs_pro_unlocked");
+        syncProUi();
+        if (state.lastAudit) renderRuleList(state.lastAudit, { skipRowStagger: true });
+      }
+
+      function openProDialog(customCopy) {
+        syncProUi();
+        if (customCopy && els.proDialogCopy) els.proDialogCopy.textContent = customCopy;
+        if (!els.proDialog.open) els.proDialog.showModal();
+      }
+
+      async function startProCheckout() {
+        setProStatus("");
+        const btn = els.stripeCheckoutBtn;
+        const label = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Opening secure checkout...";
+        try {
+          const data = await proApi("/checkout", {
+            body: { repoSlug: (state.lastAudit && state.lastAudit.repoSlug) || "" }
+          });
+          if (!data.url) throw new Error("Checkout did not return a URL");
+          window.location.href = data.url;
+          return;
+        } catch (err) {
+          if (FALLBACK_STRIPE_PAYMENT_LINK) {
+            window.open(FALLBACK_STRIPE_PAYMENT_LINK, "_blank", "noopener,noreferrer");
+          } else if (err && err.code === "STRIPE_NOT_CONFIGURED") {
+            setProStatus("Checkout is not configured on this deployment yet. If you self-host, add STRIPE_SECRET_KEY to your Cloudflare Pages settings.", "error");
+          } else {
+            setProStatus(err instanceof Error ? err.message : "Checkout failed. Try again shortly.", "error");
+          }
+        } finally {
+          btn.disabled = false;
+          btn.textContent = label;
+        }
+      }
+
+      async function restoreProLicense() {
+        const value = (els.proRestoreInput.value || "").trim();
+        if (!value) {
+          setProStatus("Paste your RSPRO-1 license key or the email you used at checkout.", "error");
+          els.proRestoreInput.focus();
+          return;
+        }
+        let body;
+        if (/^RSPRO-1\./.test(value)) body = { licenseKey: value };
+        else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) body = { email: value.toLowerCase() };
+        else if (/^cs_/.test(value)) body = { sessionId: value };
+        else {
+          setProStatus("That does not look like a license key (RSPRO-1...) or an email address.", "error");
+          return;
+        }
+        els.proRestoreBtn.disabled = true;
+        setProStatus("Verifying license...", "");
+        try {
+          const data = await proApi("/verify", { body });
+          storeProLicense(data.licenseKey, data.licensedTo, data);
+          els.proRestoreInput.value = "";
+          setProStatus(`Pro unlocked for ${data.licensedTo || "your team"}. Download your CI pack below.`, "success");
+          showToast("Pro CI & Eval Pack unlocked");
+        } catch (err) {
+          setProStatus(err instanceof Error ? err.message : "Could not verify that license.", "error");
+        } finally {
+          els.proRestoreBtn.disabled = false;
+        }
+      }
+
+      async function downloadProPack() {
+        if (!state.proLicenseKey) {
+          openProDialog();
+          return;
+        }
+        if (typeof window.JSZip === "undefined") {
+          showToast("JSZip library is still loading. Try again in a moment.");
+          return;
+        }
+        const btn = els.downloadProPackBtn;
+        btn.disabled = true;
+        setProStatus("Building your tailored CI pack...", "");
+        try {
+          const data = await proApi("/bundle", {
+            licenseKey: state.proLicenseKey,
+            body: { repoSlug: (state.lastAudit && state.lastAudit.repoSlug) || "" }
+          });
+          const zip = new window.JSZip();
+          const files = data.files || {};
+          Object.keys(files).forEach((path) => zip.file(path, files[path]));
+          const blob = await zip.generateAsync({ type: "blob" });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "rulesieve-pro-ci-pack.zip";
+          link.click();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+          setProStatus(`Downloaded ${Object.keys(files).length} files. Unzip at your repo root and run node scripts/install-pro-pack.mjs.`, "success");
+          showToast("Downloaded rulesieve-pro-ci-pack.zip");
+        } catch (err) {
+          if (err && (err.code === "INVALID_LICENSE" || err.code === "UNAUTHORIZED")) {
+            storeProLicense("", "");
+          }
+          setProStatus(err instanceof Error ? err.message : "Pack download failed.", "error");
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      async function checkProUnlockParams() {
         const url = new URL(window.location.href);
-        if (url.searchParams.get("unlocked") === "true" && url.searchParams.get("session_id")) {
-          localStorage.setItem("rs_pro_unlocked", "true");
-          state.proUnlocked = true;
+        const sessionId = url.searchParams.get("session_id");
+        const cancelled = url.searchParams.get("checkout") === "cancelled";
+        if (sessionId || url.searchParams.has("unlocked") || cancelled) {
           url.searchParams.delete("unlocked");
           url.searchParams.delete("session_id");
+          url.searchParams.delete("checkout");
           window.history.replaceState({}, "", url.toString());
-          showToast("Pro CI & Eval Pack unlocked on this browser");
         }
         syncProUi();
+
+        if (cancelled) {
+          showToast("Checkout cancelled. No charge was made.");
+          return;
+        }
+
+        if (sessionId) {
+          openProDialog();
+          setProStatus("Confirming your payment with Stripe...", "");
+          try {
+            const data = await proApi("/verify", { body: { sessionId } });
+            storeProLicense(data.licenseKey, data.licensedTo, data);
+            setProStatus("Payment confirmed. Save your license key, then download your CI pack.", "success");
+            showToast("Pro CI & Eval Pack unlocked");
+          } catch (err) {
+            setProStatus(`${err instanceof Error ? err.message : "Could not confirm payment."} If you were charged, restore with your checkout email.`, "error");
+          }
+          return;
+        }
+
+        if (state.proLicenseKey) {
+          try {
+            const data = await proApi("/verify", { body: { licenseKey: state.proLicenseKey } });
+            storeProLicense(data.licenseKey || state.proLicenseKey, data.licensedTo, data);
+          } catch (err) {
+            if (err && err.code === "INVALID_LICENSE") {
+              storeProLicense("", "");
+            }
+          }
+        }
       }
 
       function syncProUi() {
-        els.openProBtn.setAttribute("data-unlocked", state.proUnlocked ? "true" : "false");
-        els.openProBtn.textContent = state.proUnlocked ? "Pro active" : "Pro CI Pack";
+        const on = state.proUnlocked;
+        els.openProBtn.setAttribute("data-unlocked", on ? "true" : "false");
+        els.openProBtn.textContent = on ? "Pro active" : "Pro CI Pack";
         if (els.downloadBundleBtn) {
           els.downloadBundleBtn.textContent = "Export ZIP";
         }
         if (els.openProPackBtn) {
-          els.openProPackBtn.textContent = state.proUnlocked ? "Pro active" : "Get Pro Pack";
+          els.openProPackBtn.textContent = on ? "Download Pro pack" : "Get Pro Pack";
         }
-        if (state.proUnlocked) {
-          els.proDialogCopy.textContent = "Pro CI & Eval Pack is active on this browser. You have unlimited in-browser With/Without A/B evals plus the GitHub Action PR gate and Parallax multi-run eval templates.";
-          els.proUnlockHint.textContent = "Pro CI & Eval Pack license verified in browser localStorage.";
-          els.stripeCheckoutBtn.textContent = "Pro Pack active";
-          els.stripeCheckoutBtn.disabled = true;
+        if (els.proActiveBox) els.proActiveBox.hidden = !on;
+        if (els.proRestoreBox) els.proRestoreBox.hidden = on;
+        if (els.downloadProPackBtn) els.downloadProPackBtn.hidden = !on;
+        els.stripeCheckoutBtn.hidden = on;
+        els.stripeCheckoutBtn.disabled = false;
+        if (els.proActiveKey) els.proActiveKey.value = state.proLicenseKey || "";
+        if (els.proLicensedTo) {
+          els.proLicensedTo.textContent = state.proLicensedTo
+            ? `Licensed to ${state.proLicensedTo}`
+            : "Pro license active";
+        }
+        if (on) {
+          els.proDialogCopy.textContent = "Pro CI & Eval Pack is active. You have unlimited With/Without A/B evals, and your tailored GitHub Action PR gate, auto-PR bot, and Parallax eval harness are ready to download.";
+          els.proUnlockHint.textContent = "Keep this key somewhere safe. Use it on other devices or as the RULESIEVE_PRO_KEY secret for hosted CI evals.";
+        } else {
+          els.proDialogCopy.textContent = PRO_DEFAULT_COPY;
+          els.proUnlockHint.textContent = PRO_DEFAULT_HINT;
         }
       }
 
@@ -6700,7 +7077,7 @@
 
       if (els.openProPackBtn) {
         els.openProPackBtn.addEventListener("click", () => {
-          els.proDialog.showModal();
+          openProDialog();
         });
       }
 
@@ -6741,7 +7118,8 @@
       });
 
       els.openProBtn.addEventListener("click", () => {
-        els.proDialog.showModal();
+        setProStatus("");
+        openProDialog();
       });
 
       document.querySelectorAll("[data-close-dialog]").forEach((btn) => {
@@ -6779,8 +7157,45 @@
 
       els.stripeCheckoutBtn.addEventListener("click", () => {
         if (state.proUnlocked) return;
-        window.open(STRIPE_PAYMENT_LINK, "_blank", "noopener,noreferrer");
+        startProCheckout();
       });
+
+      if (els.proRestoreBtn) {
+        els.proRestoreBtn.addEventListener("click", () => {
+          restoreProLicense();
+        });
+      }
+      if (els.proRestoreInput) {
+        els.proRestoreInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            restoreProLicense();
+          }
+        });
+      }
+      if (els.downloadProPackBtn) {
+        els.downloadProPackBtn.addEventListener("click", () => {
+          downloadProPack();
+        });
+      }
+      if (els.copyProKeyBtn) {
+        els.copyProKeyBtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(state.proLicenseKey);
+            showToast("License key copied");
+          } catch (_err) {
+            els.proActiveKey.select();
+            showToast("Select the key and copy it manually");
+          }
+        });
+      }
+      if (els.clearProLicenseBtn) {
+        els.clearProLicenseBtn.addEventListener("click", () => {
+          storeProLicense("", "");
+          setProStatus("License removed from this browser. Paste your key to restore it anytime.", "success");
+          showToast("Pro license removed from this browser");
+        });
+      }
 
       if (!("closedBy" in HTMLDialogElement.prototype)) {
         const isOutside = (e, dialog) => {

@@ -4,13 +4,13 @@ Thank you for helping keep agent rule files lean and verifiable!
 
 ## Submit a Repository to the Public OSS Leaderboard
 
-1. Run the RuleSieve CLI on your public repository's rule file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, or `.cursor/rules/*.mdc`):
+1. Run the RuleSieve CLI on your public repository's rule file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.windsurfrules`, or `.cursor/rules/*.mdc`) to generate a ready-to-paste leaderboard entry:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify --json
+   curl -fsSL https://raw.githubusercontent.com/iggym/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --leaderboard-entry owner/repo
    ```
 
-2. Fork this repository and add your repository entry to [`leaderboard.json`](./leaderboard.json) following the `rulesieve.leaderboard.v1` schema:
+2. Fork this repository and append the JSON object to the `repos` array in [`leaderboard.json`](./leaderboard.json) following the `rulesieve.leaderboard.v1` schema:
 
    ```json
    {
@@ -34,13 +34,13 @@ Thank you for helping keep agent rule files lean and verifiable!
 
 Once merged, Cloudflare Pages automatically updates **[https://rule-sieve.pages.dev/](https://rule-sieve.pages.dev/)**.
 
-## Contributing to the CLI or Web Workbench
+## Contributing to the CLI, Pages Function, or Web Workbench
 
-- **Zero dependencies:** `cli/rulesieve.mjs` and `pro-pack/parallax-runner.mjs` must use Node.js (`>=18`) built-ins only.
+- **Zero dependencies:** `cli/rulesieve.mjs` and `functions/api/pro/[[route]].js` must use Node.js (`>=18`) / Web standard built-ins only.
 - **Single-file frontend:** `index.html` has no build step and only allows `GSAP 3`, `JSZip`, and `Cloudflare Web Analytics` external scripts.
 - **Local checks before opening a PR:**
 
   ```bash
   npm run check
-  npm run audit
+  npm test
   ```
