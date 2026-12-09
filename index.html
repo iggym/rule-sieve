@@ -3197,7 +3197,7 @@
               </div>
               <div class="cli-command-bar">
                 <span class="cli-prompt-prefix" aria-hidden="true">$</span>
-                <code class="cli-command-code" id="cli-command-preview">node cli/rulesieve.mjs --verify</code>
+                <code class="cli-command-code" id="cli-command-preview">npx github:ignatiusmw/rule-sieve --verify</code>
               </div>
               <div class="cli-utility-row">
                 <span class="cli-badge-mini">
@@ -3442,11 +3442,11 @@
         <li>Parallax multi-run eval suite (parallax-runner.mjs) to benchmark judgment rules across 3 to 5 test cases with rubric scoring</li>
         <li>Unlimited in-browser With/Without A/B evals plus ready-to-merge team CI templates</li>
       </ul>
-      <p class="field-hint" id="pro-unlock-hint">After Stripe checkout, you return automatically with ?unlocked=true&amp;session_id=... to activate Pro CI Pack features on this browser.</p>
+      <p class="field-hint" id="pro-unlock-hint">Open-core preview: inspect and copy pro-pack/ directly on GitHub today, or activate via ?unlocked=true&amp;session_id=... after Stripe checkout.</p>
     </div>
     <div class="dialog-foot">
       <button type="button" class="secondary-btn" data-close-dialog="pro-dialog">Not now</button>
-      <button type="button" class="primary-cta" id="stripe-checkout-btn">Get Pro CI Pack ($29)</button>
+      <button type="button" class="primary-cta" id="stripe-checkout-btn">Open Pro CI Pack on GitHub</button>
     </div>
   </dialog>
 
@@ -3642,14 +3642,14 @@
         }
       ];
 
-      /* Configurable Stripe Payment Link (set to live Stripe checkout link on deploy) */
-      const STRIPE_PAYMENT_LINK = "https://buy.stripe.com/test_rulesieve_pro";
+      /* Pro CI Pack destination (swap in your live Stripe Payment Link when ready) */
+      const STRIPE_PAYMENT_LINK = "https://github.com/ignatiusmw/rule-sieve/tree/main/pro-pack";
 
-      /* Local CLI quickstart commands (pointing to zero-dependency cli/rulesieve.mjs) */
+      /* Local CLI quickstart commands (zero-dependency npx execution via package.json bin) */
       const CLI_COMMANDS = {
-        verify: "node cli/rulesieve.mjs --verify",
-        audit: "node cli/rulesieve.mjs ./AGENTS.md",
-        export: "node cli/rulesieve.mjs --verify --out ./rulesieve-out"
+        verify: "npx github:ignatiusmw/rule-sieve --verify",
+        audit: "npx github:ignatiusmw/rule-sieve ./AGENTS.md",
+        export: "npx github:ignatiusmw/rule-sieve --verify --out ./rulesieve-out"
       };
 
       /* Inline fallback for leaderboard.json (15 audited OSS repo profiles; refreshed live via fetch) */

@@ -1,0 +1,107 @@
+name: RuleSieve CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate leaderboard, CLI, and web hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Syntax check CLI and Parallax runner
+        run: |
+          node --check cli/rulesieve.mjs
+          node --check pro-pack/parallax-runner.mjs
+
+      - name: Validate leaderboard.json schema and integrity
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const raw = fs.readFileSync("leaderboard.json", "utf8");
+            if (raw.includes("\u2014") || raw.includes(" \u2013 ")) {
+              throw new Error("leaderboard.json must not contain em-dashes or spaced en-dashes");
+            }
+            const data = JSON.parse(raw);
+            if (data.schema !== "rulesieve.leaderboard.v1") {
+              throw new Error("Invalid schema: expected rulesieve.leaderboard.v1");
+            }
+            if (!Array.isArray(data.repos) || data.repos.length < 1) {
+              throw new Error("leaderboard.json must include a non-empty repos array");
+            }
+            const seen = new Set();
+            const requiredStrings = ["repo", "file", "stack", "topFinding", "rules"];
+            const requiredNums = ["totalRules", "codePct", "promptPct", "prunePct", "tokensWasted"];
+            for (const entry of data.repos) {
+              for (const k of requiredStrings) {
+                if (typeof entry[k] !== "string" || !entry[k].trim()) {
+                  throw new Error(`Missing or empty string field "${k}" in entry ${entry.repo || "(unknown)"}`);
+                }
+              }
+              if (!/^[^/\s]+\/[^/\s]+$/.test(entry.repo)) {
+                throw new Error(`Invalid repo slug "${entry.repo}" (expected owner/repo)`);
+              }
+              const slugKey = entry.repo.toLowerCase();
+              if (seen.has(slugKey)) {
+                throw new Error(`Duplicate repo entry: ${entry.repo}`);
+              }
+              seen.add(slugKey);
+              for (const k of requiredNums) {
+                if (typeof entry[k] !== "number" || !Number.isFinite(entry[k]) || entry[k] < 0) {
+                  throw new Error(`Invalid numeric field "${k}" in ${entry.repo}`);
+                }
+              }
+              const pctSum = entry.codePct + entry.promptPct + entry.prunePct;
+              if (pctSum < 98 || pctSum > 102) {
+                throw new Error(`Percentages for ${entry.repo} sum to ${pctSum} (expected ~100)`);
+              }
+            }
+            console.log(`leaderboard.json OK: ${data.repos.length} unique repos validated.`);
+          '
+
+      - name: Validate index.html static hygiene and JS syntax
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const os = require("node:os");
+            const path = require("node:path");
+            const { execFileSync } = require("node:child_process");
+
+            const html = fs.readFileSync("index.html", "utf8");
+            if (html.includes("\u2014") || html.includes("&mdash;") || html.includes(" \u2013 ") || html.includes("&ndash;")) {
+              throw new Error("index.html contains forbidden em-dash or spaced en-dash");
+            }
+            const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
+            if (!styleMatch) throw new Error("Missing <style> block");
+            const css = styleMatch[1];
+            if (css.includes("transition: all")) throw new Error("Forbidden transition: all in CSS");
+            if (css.includes("100vw")) throw new Error("Forbidden 100vw in CSS");
+            if (css.includes("text-transform: uppercase")) throw new Error("Forbidden text-transform: uppercase in CSS");
+
+            const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+            if (!scriptMatch) throw new Error("Missing inline <script> block");
+            const tmp = path.join(os.tmpdir(), "rulesieve-index-check.js");
+            fs.writeFileSync(tmp, scriptMatch[1], "utf8");
+            execFileSync("node", ["--check", tmp], { stdio: "inherit" });
+            fs.unlinkSync(tmp);
+            console.log("index.html hygiene & JS syntax OK.");
+          '
+
+      - name: Run CLI verification smoke test
+        run: |
+          node cli/rulesieve.mjs --verify --no-color
+          node cli/rulesieve.mjs --verify --out /tmp/rs-ci-out --no-color
+          node pro-pack/parallax-runner.mjs /tmp/rs-ci-out/parallax-eval.json --dry-run --runs 2 --out /tmp/rs-ci-out/parallax-results.json --no-color

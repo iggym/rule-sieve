@@ -17,6 +17,6 @@
 - [x] Add `LICENSE` (MIT) and a sharp `README.md` featuring the live leaderboard link (`https://rule-sieve.pages.dev/`), CLI quickstart, and Pro CI Pack link.
 
 ## Phase 4: Verify & Ship
-- [x] Test `cli/rulesieve.mjs` against `~/agy-proj/rule-sieve` and a sample JS/TS repo.
+- [x] Test `cli/rulesieve.mjs` against `rule-sieve` and a sample JS/TS repo.
 - [x] Run `gemini-frontend-design` browser audit on updated `index.html` at `1440px` and `390px`.
 - [x] Push to `ignatiusmw/rule-sieve` -> auto-deploys to `rule-sieve.pages.dev`.

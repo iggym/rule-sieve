@@ -21,21 +21,23 @@ Open **[https://rule-sieve.pages.dev/](https://rule-sieve.pages.dev/)** to:
 - Export a free 7-file cleaned PR bundle (`AGENTS.cleaned.md`, ESLint & Biome configs, CI script, unified patch, `parallax-eval.json`, and README badge).
 
 ### 2. Zero-Dependency Local CLI (`cli/rulesieve.mjs`)
-Run locally inside private repositories using Node.js `>=18` built-ins only (`node:fs`, `node:path`, `node:child_process`) with **zero `node_modules` required**:
+Run locally inside any private repository using Node.js `>=18` built-ins only (`node:fs`, `node:path`, `node:child_process`) with **zero `node_modules` required**:
 
 ```bash
-# Audit auto-detected rule files and verify generated checks against local linters
-node cli/rulesieve.mjs --verify
+# Run directly in any private repo without cloning
+npx github:ignatiusmw/rule-sieve --verify
 
 # Audit a specific rule file
-node cli/rulesieve.mjs ./AGENTS.md
+npx github:ignatiusmw/rule-sieve ./AGENTS.md
 
 # Export cleaned rules, repo-accurate check configs, and runnable parallax-eval.json
-node cli/rulesieve.mjs --verify --out ./rulesieve-out
+npx github:ignatiusmw/rule-sieve --verify --out ./rulesieve-out
 
 # Machine-readable JSON output + CI gate exit code
-node cli/rulesieve.mjs --verify --json --max-code 0
+npx github:ignatiusmw/rule-sieve --verify --json --max-code 0
 ```
+
+Or run directly from a local clone (`node cli/rulesieve.mjs --verify`).
 
 **What `cli/rulesieve.mjs` does automatically:**
 - Detects `package.json`, ESLint (`eslint.config.*` flat vs `.eslintrc*` legacy), Biome (`biome.json`), TypeScript (`tsconfig.json`), Python/Ruff (`pyproject.toml`), and rule files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.cursor/rules/*`).
@@ -48,8 +50,8 @@ node cli/rulesieve.mjs --verify --json --max-code 0
 
 Want to benchmark your open-source repository on **[rule-sieve.pages.dev](https://rule-sieve.pages.dev/)**?
 
-1. Run `node cli/rulesieve.mjs --verify` on your repo's rule file.
-2. Open a pull request adding your entry to [`leaderboard.json`](./leaderboard.json).
+1. Run `npx github:ignatiusmw/rule-sieve --verify --json` on your repo's rule file.
+2. Open a pull request adding your entry to [`leaderboard.json`](./leaderboard.json) (see [`CONTRIBUTING.md`](./CONTRIBUTING.md) for the exact schema). GitHub Actions validates every leaderboard PR automatically.
 
 ---
 

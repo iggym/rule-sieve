@@ -1,0 +1,9 @@
+# Local RuleSieve / Parallax outputs
+rulesieve-out/
+parallax-results.json
+rulesieve-ci-report.json
+
+# OS & Node artifacts
+.DS_Store
+node_modules/
+npm-debug.log*

@@ -1,0 +1,43 @@
+{
+  "name": "rulesieve",
+  "version": "0.2.0",
+  "description": "Turn AGENTS.md, CLAUDE.md, and Cursor prompt rules into verified code checks and runnable Parallax eval suites.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://rule-sieve.pages.dev/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ignatiusmw/rule-sieve.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ignatiusmw/rule-sieve/issues"
+  },
+  "bin": {
+    "rulesieve": "./cli/rulesieve.mjs"
+  },
+  "files": [
+    "cli/rulesieve.mjs",
+    "pro-pack/",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "ai-agents",
+    "agents-md",
+    "claude-code",
+    "cursorrules",
+    "eslint",
+    "biome",
+    "ruff",
+    "linter",
+    "evals",
+    "cli"
+  ],
+  "scripts": {
+    "audit": "node cli/rulesieve.mjs --verify",
+    "check": "node --check cli/rulesieve.mjs && node --check pro-pack/parallax-runner.mjs"
+  }
+}
