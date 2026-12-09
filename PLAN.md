@@ -1,10 +1,10 @@
 # PLAN.md — Pivot Roadmap (Leverage Existing `index.html` + Add CLI)
 
 ## Phase 1: Evolve Existing `index.html` into Public OSS Leaderboard + Workbench
-- [ ] Keep existing rule-pruning simulator, GSAP animations, and Canvas PNG score card in `index.html`.
-- [ ] Add a **Public OSS Leaderboard** section at the top of the workbench backed by an inline/fetchable `leaderboard.json` dataset (15 real-world OSS repo profiles with Code %, Prompt %, Tokens Wasted/Run, and 1-click "Inspect Audit" loader).
-- [ ] Replace generic README-badge focus with a **Run Locally on Private Repos** CLI panel (1-click copy command for `cli/rulesieve.mjs` + "Submit Repo to Leaderboard" GitHub PR link).
-- [ ] Re-frame Pro CTA around the **$29 Pro CI & Eval Pack** (GitHub Action PR gate + Parallax multi-run eval suite) instead of paywalling basic browser copy-paste.
+- [x] Keep existing rule-pruning simulator, GSAP animations, and Canvas PNG score card in `index.html`.
+- [x] Add a **Public OSS Leaderboard** section at the top of the workbench backed by an inline/fetchable `leaderboard.json` dataset (15 real-world OSS repo profiles with Code %, Prompt %, Tokens Wasted/Run, and 1-click "Inspect Audit" loader).
+- [x] Replace generic README-badge focus with a **Run Locally on Private Repos** CLI panel (1-click copy command for `cli/rulesieve.mjs` + "Submit Repo to Leaderboard" GitHub PR link).
+- [x] Re-frame Pro CTA around the **$29 Pro CI & Eval Pack** (GitHub Action PR gate + Parallax multi-run eval suite) instead of paywalling basic browser copy-paste.
 
 ## Phase 2: Build Zero-Dependency Local CLI (`cli/rulesieve.mjs`)
 - [ ] Create `cli/rulesieve.mjs` using only Node built-ins (`node:fs`, `node:path`, `node:child_process`).

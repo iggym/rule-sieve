@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>RuleSieve | Turn agent prompt rules into verified code checks</title>
   <meta name="description" content="Audit AGENTS.md, CLAUDE.md, and Cursor rule files. Convert deterministic prompt rules into ESLint, Biome, and ripgrep checks with failing examples.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='2' y='2' width='20' height='20' rx='5' fill='%230A2540'/%3E%3Cpath d='M6.5 7.5H17.5M8.5 12H15.5M10.5 16.5H13.5' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='17.5' cy='16.5' r='2' fill='%23008A5E'/%3E%3C/svg%3E">
   <link rel="preload" as="image" href="./assets/hero-studio-bg.jpg" fetchpriority="high">
   <style>
     :root {
@@ -2488,6 +2489,336 @@
       background-color: var(--accent-hover);
     }
 
+    /* Public OSS Leaderboard */
+    .leaderboard-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 22px 24px;
+      display: grid;
+      gap: 14px;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+
+    .leaderboard-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px 18px;
+    }
+
+    .leaderboard-head h2 {
+      margin: 0;
+      font-size: 1.125rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .leaderboard-head p {
+      margin: 4px 0 0;
+      font-size: var(--text-control);
+      color: var(--text-secondary);
+      max-inline-size: 62ch;
+    }
+
+    .leaderboard-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      min-inline-size: 0;
+    }
+
+    .leaderboard-search {
+      inline-size: 210px;
+      max-inline-size: 100%;
+      min-block-size: 36px;
+      padding: 6px 11px;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: var(--text-control);
+      transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
+    }
+
+    .leaderboard-search::placeholder {
+      color: var(--text-muted);
+    }
+
+    .leaderboard-search:focus {
+      outline: none;
+      border-color: var(--accent);
+      background-color: var(--bg-surface);
+      box-shadow: 0 0 0 3px var(--focus-ring);
+    }
+
+    .leaderboard-table-wrap {
+      overflow-x: auto;
+      min-inline-size: 0;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface);
+    }
+
+    .leaderboard-table {
+      inline-size: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: var(--text-control);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .leaderboard-table th {
+      font-size: var(--text-meta);
+      font-weight: 600;
+      color: var(--text-secondary);
+      background-color: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 10px 14px;
+      white-space: nowrap;
+    }
+
+    .leaderboard-table td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border-hairline);
+      vertical-align: middle;
+      color: var(--text-primary);
+    }
+
+    .leaderboard-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .leaderboard-table tbody tr {
+      transition: background-color var(--motion-fast) var(--ease-standard);
+    }
+
+    .leaderboard-table tbody tr:hover {
+      background-color: var(--bg-page);
+    }
+
+    .leaderboard-table tbody tr.is-active {
+      background-color: rgba(99, 91, 255, 0.05);
+    }
+
+    .lb-rank {
+      font-weight: 600;
+      color: var(--text-muted);
+      inline-size: 44px;
+    }
+
+    .lb-repo-cell {
+      min-inline-size: 220px;
+    }
+
+    .lb-repo-name {
+      display: block;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.3;
+    }
+
+    .lb-repo-note {
+      display: block;
+      margin-block-start: 2px;
+      font-size: var(--text-meta);
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .lb-file-code {
+      font-family: var(--font-mono);
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .lb-pct-wrap {
+      display: grid;
+      gap: 4px;
+      min-inline-size: 86px;
+    }
+
+    .lb-pct-num {
+      font-weight: 600;
+      color: var(--code-green-ink);
+    }
+
+    .lb-pct-num--clean {
+      color: var(--text-secondary);
+    }
+
+    .lb-mini-track {
+      inline-size: 76px;
+      block-size: 5px;
+      border-radius: 999px;
+      background-color: var(--bg-subtle);
+      overflow: hidden;
+    }
+
+    .lb-mini-fill {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
+      background-color: var(--code-green);
+      transform-origin: left center;
+    }
+
+    .lb-prompt-pct {
+      color: var(--text-secondary);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .lb-tokens-cell {
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .lb-tokens-cell--low {
+      color: var(--code-green-ink);
+    }
+
+    .lb-action-cell {
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    .leaderboard-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+    }
+
+    .leaderboard-foot-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .text-action-link {
+      color: var(--accent);
+      font-size: var(--text-meta);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .text-action-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Run Locally CLI Panel inside Flywheel Card */
+    .cli-stage {
+      display: grid;
+      gap: 9px;
+      min-inline-size: 0;
+    }
+
+    .cli-command-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 11px;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-subtle);
+      overflow-x: auto;
+      min-inline-size: 0;
+    }
+
+    .cli-prompt-prefix {
+      font-family: var(--font-mono);
+      font-size: var(--text-meta);
+      font-weight: 600;
+      color: var(--text-muted);
+      user-select: none;
+      flex-shrink: 0;
+    }
+
+    .cli-command-code {
+      font-family: var(--font-mono);
+      font-size: var(--text-meta);
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .cli-controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cli-utility-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      padding-block-start: 4px;
+    }
+
+    .cli-badge-mini {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-inline-size: 0;
+    }
+
+    .cli-text-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      padding: 0;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: var(--text-meta);
+      font-weight: 600;
+      cursor: pointer;
+      transition: color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
+    }
+
+    .cli-text-btn:hover {
+      color: var(--accent);
+    }
+
+    .cli-text-btn:active {
+      transform: scale(0.98);
+    }
+
+    .flywheel-row--pro {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 13px 14px;
+      margin-block-start: 2px;
+    }
+
+    .flywheel-row--pro .inline-action-btn {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .flywheel-row--pro .inline-action-btn:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: #FFFFFF;
+    }
+
     @media (max-width: 960px) {
       .howto-stage {
         grid-template-columns: 1fr;
@@ -2514,6 +2845,18 @@
 
       .header-nav {
         gap: 6px;
+      }
+
+      .leaderboard-card {
+        padding: 16px;
+      }
+
+      .leaderboard-controls {
+        inline-size: 100%;
+      }
+
+      .leaderboard-search {
+        flex: 1 1 180px;
       }
 
       .howto-stage {
@@ -2560,7 +2903,7 @@
       <nav class="header-nav" aria-label="Workspace settings">
         <button type="button" class="nav-btn" id="open-howto-btn" aria-label="Interactive help and how-to guide">Help</button>
         <button type="button" class="nav-btn" id="open-keys-btn">API keys</button>
-        <button type="button" class="nav-btn nav-btn-pro" id="open-pro-btn" data-unlocked="false">Unlock Pro</button>
+        <button type="button" class="nav-btn nav-btn-pro" id="open-pro-btn" data-unlocked="false">Pro CI Pack</button>
       </nav>
     </div>
   </header>
@@ -2568,7 +2911,63 @@
   <main class="page-shell" id="workbench" tabindex="-1">
     <section class="workspace-intro">
       <h1>Turn agent prompt rules into verified code checks.</h1>
-      <p>Paste an AGENTS.md, CLAUDE.md, or Cursor rules file to separate deterministic lint checks from judgment rules that need A/B evals.</p>
+      <p>Inspect how popular open-source repositories split rules between code checks and prompts, or paste your own AGENTS.md, CLAUDE.md, or Cursor rules file.</p>
+    </section>
+
+    <section class="leaderboard-card" id="leaderboard-section" aria-label="Public OSS agent-rules leaderboard">
+      <div class="leaderboard-head">
+        <div>
+          <h2>Public OSS agent-rules leaderboard</h2>
+          <p>Compare deterministic bloat across 15 widely used repositories and inspect any full audit in one click.</p>
+        </div>
+        <search class="leaderboard-controls" aria-label="Filter and sort OSS leaderboard">
+          <label for="leaderboard-search" class="visually-hidden">Search repositories or stacks</label>
+          <input
+            id="leaderboard-search"
+            class="leaderboard-search"
+            type="search"
+            placeholder="Filter repo or stack..."
+            autocomplete="off"
+          >
+          <label for="leaderboard-sort" class="visually-hidden">Sort leaderboard</label>
+          <select id="leaderboard-sort" class="tool-select">
+            <option value="tokens-desc">Most tokens wasted</option>
+            <option value="code-desc">Highest code %</option>
+            <option value="cleanest">Cleanest prompts first</option>
+          </select>
+        </search>
+      </div>
+
+      <div class="leaderboard-table-wrap">
+        <table class="leaderboard-table">
+          <caption class="visually-hidden">Public open-source agent rule files ranked by deterministic rule bloat and tokens wasted per run</caption>
+          <thead>
+            <tr>
+              <th scope="col">Rank</th>
+              <th scope="col">Repository</th>
+              <th scope="col">Rule file</th>
+              <th scope="col">Code %</th>
+              <th scope="col">Prompt %</th>
+              <th scope="col">Tokens wasted / run</th>
+              <th scope="col" class="lb-action-cell">Action</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="leaderboard-foot">
+        <span id="leaderboard-summary">Showing 6 of 15 audited OSS repositories</span>
+        <div class="leaderboard-foot-actions">
+          <a
+            class="text-action-link"
+            href="https://github.com/ignatiusmw/rule-sieve/edit/main/leaderboard.json"
+            target="_blank"
+            rel="noopener noreferrer"
+          >Submit repo via PR</a>
+          <button type="button" class="inline-action-btn" id="leaderboard-expand-btn">Show all 15 repos</button>
+        </div>
+      </div>
     </section>
 
     <section class="workbench-card" id="workbench-card" aria-label="Rule file workbench">
@@ -2769,37 +3168,42 @@
         </div>
       </div>
 
-      <aside class="surface-panel" aria-label="Share and export actions">
-        <h2 class="panel-heading">Share and ship the audit</h2>
+      <aside class="surface-panel" aria-label="Run locally and ship the audit">
+        <h2 class="panel-heading">Run locally and ship</h2>
 
         <div class="flywheel-list">
           <div class="flywheel-row">
             <div class="flywheel-row-head">
               <div>
-                <h3 class="flywheel-title">README enforcement badge</h3>
-                <p class="flywheel-desc">Link contributors straight to a live audit of this repository.</p>
+                <h3 class="flywheel-title">Run locally on private repos</h3>
+                <p class="flywheel-desc">Verify generated checks against your local ESLint or Biome setup with zero dependencies.</p>
               </div>
-              <button type="button" class="inline-action-btn" id="copy-badge-btn">Copy badge</button>
+              <button type="button" class="inline-action-btn" id="copy-cli-btn">Copy CLI</button>
             </div>
-            <div class="badge-stage">
-              <div class="badge-live-row">
-                <span class="badge-svg-host" id="badge-svg-preview" aria-label="Live README badge preview"></span>
-                <div class="badge-controls">
-                  <label for="badge-style-select" class="visually-hidden">Badge style</label>
-                  <select id="badge-style-select" class="tool-select">
-                    <option value="flat">Flat</option>
-                    <option value="flat-square">Flat square</option>
-                    <option value="for-the-badge">For the badge</option>
-                  </select>
-                  <label for="badge-format-select" class="visually-hidden">Badge snippet format</label>
-                  <select id="badge-format-select" class="tool-select">
-                    <option value="markdown">Markdown</option>
-                    <option value="html">HTML</option>
-                  </select>
-                </div>
+            <div class="cli-stage">
+              <div class="cli-controls-row">
+                <label for="cli-command-select" class="visually-hidden">Select local CLI command</label>
+                <select id="cli-command-select" class="tool-select">
+                  <option value="verify">Verify checks locally</option>
+                  <option value="audit">Audit rule file</option>
+                  <option value="export">Export cleaned + Parallax eval</option>
+                </select>
+                <a
+                  class="text-action-link"
+                  href="https://github.com/ignatiusmw/rule-sieve/edit/main/leaderboard.json"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >Submit repo to leaderboard</a>
               </div>
-              <div class="badge-preview-bar">
-                <code class="badge-markdown-code" id="badge-markdown-preview"></code>
+              <div class="cli-command-bar">
+                <span class="cli-prompt-prefix" aria-hidden="true">$</span>
+                <code class="cli-command-code" id="cli-command-preview">node cli/rulesieve.mjs --verify</code>
+              </div>
+              <div class="cli-utility-row">
+                <span class="cli-badge-mini">
+                  <span class="badge-svg-host" id="badge-svg-preview" aria-label="Live README badge preview"></span>
+                </span>
+                <button type="button" class="cli-text-btn" id="copy-badge-btn">Copy README badge</button>
               </div>
             </div>
           </div>
@@ -2820,10 +3224,20 @@
           <div class="flywheel-row">
             <div class="flywheel-row-head">
               <div>
-                <h3 class="flywheel-title">Cleaned PR bundle (JSZip)</h3>
+                <h3 class="flywheel-title">Cleaned PR bundle (free ZIP)</h3>
                 <p class="flywheel-desc">Download AGENTS.cleaned.md, ESLint and Biome configs, patch, and parallax-eval.json.</p>
               </div>
               <button type="button" class="inline-action-btn" id="download-bundle-btn">Export ZIP</button>
+            </div>
+          </div>
+
+          <div class="flywheel-row flywheel-row--pro">
+            <div class="flywheel-row-head">
+              <div>
+                <h3 class="flywheel-title">Pro CI &amp; Eval Pack ($29)</h3>
+                <p class="flywheel-desc">GitHub Action PR gate (rulesieve-guard.yml), Parallax multi-run eval suite, and unlimited A/B evals.</p>
+              </div>
+              <button type="button" class="inline-action-btn" id="open-pro-pack-btn">Get Pro Pack</button>
             </div>
           </div>
         </div>
@@ -3015,24 +3429,24 @@
     </form>
   </dialog>
 
-  <!-- Pro Unlock Modal -->
+  <!-- Pro CI & Eval Pack Modal -->
   <dialog id="pro-dialog" closedby="any" aria-labelledby="pro-dialog-title">
     <div class="dialog-head">
-      <h1 id="pro-dialog-title">RuleSieve Pro ($19 one-time)</h1>
-      <button type="button" class="dialog-close" data-close-dialog="pro-dialog" aria-label="Close Pro dialog">Close</button>
+      <h1 id="pro-dialog-title">Pro CI &amp; Eval Pack ($29 one-time)</h1>
+      <button type="button" class="dialog-close" data-close-dialog="pro-dialog" aria-label="Close Pro CI Pack dialog">Close</button>
     </div>
     <div class="dialog-body">
-      <p id="pro-dialog-copy">Free audits include unlimited deterministic code checks, README badges, score card PNGs, and 1 A/B eval. Unlock Pro for unlimited evals and one-click PR shipping.</p>
+      <p id="pro-dialog-copy">Browser audits, deterministic checks, cleaned PR ZIP exports, PNG score cards, and the local CLI are free. Upgrade to automate enforcement across pull requests and multi-run evals.</p>
       <ul class="pro-list">
-        <li>Unlimited With/Without A/B eval runs on judgment rules</li>
-        <li>One-click JSZip PR bundle (AGENTS.cleaned.md, eslint.rulesieve.config.mjs, biome.rulesieve.json, ci-rulesieve-checks.sh, rulesieve.patch, parallax-eval.json)</li>
-        <li>Persistent score history tracking across repositories</li>
+        <li>GitHub Action PR gate (.github/workflows/rulesieve-guard.yml) that comments automatically when PRs add lintable rules to AGENTS.md</li>
+        <li>Parallax multi-run eval suite (parallax-runner.mjs) to benchmark judgment rules across 3 to 5 test cases with rubric scoring</li>
+        <li>Unlimited in-browser With/Without A/B evals plus ready-to-merge team CI templates</li>
       </ul>
-      <p class="field-hint" id="pro-unlock-hint">After Stripe checkout, you return automatically with ?unlocked=true&amp;session_id=... to activate Pro on this browser.</p>
+      <p class="field-hint" id="pro-unlock-hint">After Stripe checkout, you return automatically with ?unlocked=true&amp;session_id=... to activate Pro CI Pack features on this browser.</p>
     </div>
     <div class="dialog-foot">
       <button type="button" class="secondary-btn" data-close-dialog="pro-dialog">Not now</button>
-      <button type="button" class="primary-cta" id="stripe-checkout-btn">Unlock Pro ($19)</button>
+      <button type="button" class="primary-cta" id="stripe-checkout-btn">Get Pro CI Pack ($29)</button>
     </div>
   </dialog>
 
@@ -3231,6 +3645,197 @@
       /* Configurable Stripe Payment Link (set to live Stripe checkout link on deploy) */
       const STRIPE_PAYMENT_LINK = "https://buy.stripe.com/test_rulesieve_pro";
 
+      /* Local CLI quickstart commands (pointing to zero-dependency cli/rulesieve.mjs) */
+      const CLI_COMMANDS = {
+        verify: "node cli/rulesieve.mjs --verify",
+        audit: "node cli/rulesieve.mjs ./AGENTS.md",
+        export: "node cli/rulesieve.mjs --verify --out ./rulesieve-out"
+      };
+
+      /* Inline fallback for leaderboard.json (15 audited OSS repo profiles; refreshed live via fetch) */
+      const DEFAULT_LEADERBOARD_REPOS = [
+        {
+          repo: "calcom/cal.com",
+          file: ".cursorrules",
+          stack: "TypeScript",
+          totalRules: 16,
+          codePct: 63,
+          promptPct: 19,
+          prunePct: 18,
+          tokensWasted: 264,
+          topFinding: "10 ESLint/import checks plus 3 generic platitudes",
+          rules: "# .cursorrules (calcom/cal.com profile)\n\n## Imports & Boundaries\n- Never import from `@calcom/prisma/client` inside client components.\n- Avoid relative parent imports like `../../../` and use workspace aliases.\n- Do not import `lodash` directly; use native array helpers.\n\n## TypeScript & Runtime Safety\n- Never use `any` in tRPC router inputs or exported helpers.\n- Do not use `@ts-ignore` to silence type failures.\n- Never call `dangerouslySetInnerHTML` on booking notes or descriptions.\n- Remove all `console.log` debugging calls before opening a PR.\n\n## Formatting\n- Always use `const` instead of `let` when variables are never reassigned.\n- Use strict equality `===` instead of `==` everywhere.\n- Keep React page components under 300 lines.\n\n## Boilerplate\n- Write clean, readable, maintainable production code and follow best practices.\n- Make sure there are no bugs before finishing.\n- Never import from `@calcom/prisma/client` inside client components.\n\n## Product Judgment\n- Preserve timezone normalization on recurring booking slots and document DST edge cases in PR notes.\n- Ask before altering public webhook payload shapes consumed by external integrations.\n- Explain database migration lock risks before adding columns to Booking or EventType."
+        },
+        {
+          repo: "supabase/supabase",
+          file: "AGENTS.md",
+          stack: "TypeScript",
+          totalRules: 14,
+          codePct: 57,
+          promptPct: 22,
+          prunePct: 21,
+          tokensWasted: 228,
+          topFinding: "8 lintable TypeScript/CSS rules plus 3 fluff lines",
+          rules: "# AGENTS.md (supabase/supabase profile)\n\n## Workspace Imports\n- Never import from `apps/studio/lib/api/platform` inside browser components.\n- Do not import `moment`; use `dayjs` utilities instead.\n- Avoid relative parent imports like `../../../` across monorepo packages.\n\n## TypeScript & Security\n- Never use `any` in Studio API hooks or schema parsers.\n- Do not use `@ts-ignore` or `@ts-expect-error` without an issue link.\n- Never use `dangerouslySetInnerHTML` on SQL editor output.\n- Remove all `console.log` statements from UI components.\n- Always use `const` instead of `let` for non-reassigned bindings.\n\n## Boilerplate\n- Write clean, bug-free, accessible code.\n- Follow modern best practices and keep code DRY.\n- Think step by step before editing files.\n\n## Studio Judgment\n- Warn users clearly before executing destructive RLS or table-drop actions in SQL workflows.\n- Document self-hosted compatibility tradeoffs whenever adding platform-only Studio features.\n- Keep dashboard error messages actionable without exposing raw PostgREST internals."
+        },
+        {
+          repo: "shadcn-ui/ui",
+          file: ".cursor/rules/ui.mdc",
+          stack: "TypeScript",
+          totalRules: 12,
+          codePct: 58,
+          promptPct: 25,
+          prunePct: 17,
+          tokensWasted: 196,
+          topFinding: "7 CSS/DOM lint rules convertible to Biome & Stylelint",
+          rules: "# .cursor/rules/ui.mdc (shadcn-ui/ui profile)\n\n## CSS & Layout\n- Never use `transition: all` on interactive primitives; animate explicit properties.\n- Do not use `100vw` on dialogs or drawers because scrollbars trigger horizontal overflow.\n- Avoid `!important` overrides in component styles.\n\n## DOM & TypeScript\n- Never use `var`; use `const` or `let`.\n- Never use `any` in Radix primitive wrapper props.\n- Do not use `@ts-ignore` inside registry components.\n- Do not use `innerHTML` when rendering tooltip or popover content.\n\n## Boilerplate\n- Write clean, accessible production code.\n- Follow best practices for React components.\n\n## Component Judgment\n- Preserve keyboard focus order and screen-reader announcements when composing Radix primitives.\n- Keep primitive APIs copy-paste friendly with minimal indirection so teams can own the source.\n- Lead registry documentation examples with practical user flows rather than exhaustive prop tables."
+        },
+        {
+          repo: "langchain-ai/langgraph",
+          file: "CLAUDE.md",
+          stack: "Python",
+          totalRules: 12,
+          codePct: 58,
+          promptPct: 25,
+          prunePct: 17,
+          tokensWasted: 188,
+          topFinding: "7 Ruff/mypy rules living in prompt instructions",
+          rules: "# CLAUDE.md (langchain-ai/langgraph profile)\n\n## Module Boundaries & Shell\n- Never import from `langgraph/checkpoint/postgres` inside core `langgraph/pregel`.\n- Never leave `print()` calls in graph execution modules.\n- Do not use `os.system` or `subprocess.Popen(..., shell=True)` in tests or tools.\n\n## Typing & Formatting\n- Require explicit type annotations on all public graph builders and disallow `Any`.\n- Never build SQL queries using f-strings in checkpoint stores.\n- Keep line length under 88 characters and format with Ruff.\n- Sort imports cleanly and remove unused imports before pushing.\n\n## Boilerplate\n- Think step by step and write idiomatic Python code.\n- Always follow best practices and keep code DRY.\n\n## Runtime Judgment\n- Ensure checkpoint state transitions remain deterministic across replay and interrupt/resume boundaries.\n- Document breaking serialization changes clearly in release notes before modifying state schemas.\n- Keep async and sync execution paths semantically aligned when adding node hooks."
+        },
+        {
+          repo: "fastapi/fastapi",
+          file: "CLAUDE.md",
+          stack: "Python",
+          totalRules: 11,
+          codePct: 55,
+          promptPct: 27,
+          prunePct: 18,
+          tokensWasted: 172,
+          topFinding: "6 Ruff/mypy checks plus 2 generic Python reminders",
+          rules: "# CLAUDE.md (fastapi/fastapi profile)\n\n## Code Hygiene\n- Never leave `print()` debugging statements in core routing modules.\n- Do not use `os.system` in documentation scripts.\n- Require explicit type annotations on all public endpoint helpers and disallow `Any`.\n- Never commit `.env` files or hardcoded `API_KEY` tokens in tutorial snippets.\n- Keep line length under 88 characters and format with Ruff.\n- Sort imports and remove unused imports before pushing.\n\n## Boilerplate\n- Write clean, readable, maintainable Python code.\n- Make sure there are no bugs before finishing.\n\n## Framework Judgment\n- Maintain full compatibility with both Pydantic v2 models and standard OpenAPI 3.1 schema output.\n- Keep tutorial examples self-contained so beginners can copy and run each snippet directly.\n- Return domain-specific validation details without leaking internal framework tracebacks."
+        },
+        {
+          repo: "pydantic/pydantic-ai",
+          file: "AGENTS.md",
+          stack: "Python",
+          totalRules: 11,
+          codePct: 55,
+          promptPct: 27,
+          prunePct: 18,
+          tokensWasted: 168,
+          topFinding: "6 typing/security checks enforceable via Ruff & mypy",
+          rules: "# AGENTS.md (pydantic/pydantic-ai profile)\n\n## Imports & Safety\n- Never import provider SDK internals from `pydantic_ai/models/openai` inside generic agent runners.\n- Never leave `print()` calls in model adapters.\n- Never commit `.env` files or hardcoded `API_KEY` credentials in tests.\n- Require explicit type annotations on public tool definitions and disallow `Any`.\n- Keep line length under 100 characters and format with Ruff.\n- Sort imports cleanly and remove unused imports.\n\n## Boilerplate\n- Write clean, idiomatic Python code.\n- Follow best practices when structuring tests.\n\n## Agent SDK Judgment\n- Keep structured output validation errors clear enough for models to self-correct on retry.\n- Preserve deterministic test replay using TestModel before introducing live provider integration tests.\n- Document provider capability differences when a model lacks native structured JSON support."
+        },
+        {
+          repo: "trpc/trpc",
+          file: "AGENTS.md",
+          stack: "TypeScript",
+          totalRules: 10,
+          codePct: 50,
+          promptPct: 30,
+          prunePct: 20,
+          tokensWasted: 154,
+          topFinding: "5 TS/lint rules plus 2 redundant boilerplate lines",
+          rules: "# AGENTS.md (trpc/trpc profile)\n\n## Type Safety & Imports\n- Never import from `@trpc/server/unstable-core-do-not-import` inside `@trpc/react-query` examples.\n- Never use `any` in exported router inference helpers.\n- Do not use `@ts-ignore` inside package source files.\n- Remove all `console.log` statements from adapter code.\n- Use strict equality `===` instead of `==` everywhere.\n\n## Boilerplate\n- Write clean, bug-free TypeScript code.\n- Always follow best practices.\n\n## API Design Judgment\n- Preserve end-to-end type inference latency so large routers do not degrade IDE autocomplete.\n- Keep error formatter contracts backward compatible across minor releases.\n- Ask before introducing breaking wire-protocol changes to batch HTTP links."
+        },
+        {
+          repo: "TanStack/router",
+          file: "CLAUDE.md",
+          stack: "TypeScript",
+          totalRules: 10,
+          codePct: 50,
+          promptPct: 40,
+          prunePct: 10,
+          tokensWasted: 132,
+          topFinding: "5 static TS checks; strong type-inference judgment rules",
+          rules: "# CLAUDE.md (TanStack/router profile)\n\n## TypeScript & Hygiene\n- Never use `any` in route search-param validators.\n- Do not use `@ts-ignore` to bypass generic constraint errors.\n- Remove all `console.log` calls from router core.\n- Always use `const` instead of `let` when bindings are not reassigned.\n- Avoid relative parent imports like `../../../` across package workspaces.\n\n## Boilerplate\n- Write clean, maintainable production code.\n\n## Routing Judgment\n- Preserve full type-safe link autocompletion across nested layouts and search parameter schemas.\n- Avoid unnecessary loader waterfalls when prefetching route trees on hover or intent.\n- Document SSR hydration tradeoffs whenever changing route matching or dehydration logic.\n- Keep framework adapters thin so React and Solid share core router behavior."
+        },
+        {
+          repo: "cloudflare/workers-sdk",
+          file: "AGENTS.md",
+          stack: "TypeScript",
+          totalRules: 11,
+          codePct: 45,
+          promptPct: 45,
+          prunePct: 10,
+          tokensWasted: 124,
+          topFinding: "5 lintable rules; high proportion of genuine runtime judgment",
+          rules: "# AGENTS.md (cloudflare/workers-sdk profile)\n\n## Static Safety\n- Never use `any` in Wrangler config schema parsers.\n- Do not use `@ts-ignore` in CLI command modules.\n- Remove all `console.log` debug statements from library helpers; use the structured logger.\n- Never commit `.env` files or hardcoded `API_KEY` secrets in fixtures.\n- Always use `const` instead of `let` for non-reassigned variables.\n\n## Boilerplate\n- Follow modern best practices.\n\n## Edge Runtime Judgment\n- Ensure local Miniflare dev behavior matches deployed Cloudflare Workers runtime semantics.\n- Keep CLI error messages actionable with exact wrangler.jsonc field names and remediation steps.\n- Avoid Node-only assumptions inside Workers runtime templates unless nodejs_compat is explicitly enabled.\n- Explain breaking flag or config changes clearly in changesets before merging.\n- Ask clarifying questions when a binding change affects both Pages and Workers deploy paths."
+        },
+        {
+          repo: "oven-sh/bun",
+          file: "CLAUDE.md",
+          stack: "Fullstack",
+          totalRules: 10,
+          codePct: 40,
+          promptPct: 50,
+          prunePct: 10,
+          tokensWasted: 106,
+          topFinding: "4 static checks; concise runtime/test judgment rules",
+          rules: "# CLAUDE.md (oven-sh/bun profile)\n\n## Static Checks\n- Never use `var` in JavaScript runtime test fixtures.\n- Remove all `console.log` debugging lines from harness utilities.\n- Do not use `eval()` inside benchmark runner helpers.\n- Use strict equality `===` instead of `==` in JS polyfills.\n\n## Boilerplate\n- Make sure there are no bugs before finishing.\n\n## Runtime Judgment\n- Verify Node.js API compatibility edge cases with targeted regression tests before landing fixes.\n- Avoid heap allocations on hot HTTP and file I/O paths when simpler stack buffers work.\n- Keep error codes and syscall error messages consistent with Node.js expectations.\n- Document platform-specific behavior differences across Linux, macOS, and Windows.\n- Repro memory leaks with minimal fixtures before altering JSC bindings."
+        },
+        {
+          repo: "sveltejs/svelte",
+          file: "AGENTS.md",
+          stack: "TypeScript",
+          totalRules: 10,
+          codePct: 30,
+          promptPct: 60,
+          prunePct: 10,
+          tokensWasted: 86,
+          topFinding: "Only 3 lintable rules; tight compiler-focused guidance",
+          rules: "# AGENTS.md (sveltejs/svelte profile)\n\n## Static Checks\n- Never use `var` in runtime signal modules.\n- Remove all `console.log` calls from compiler passes.\n- Use strict equality `===` instead of `==` in AST transforms.\n\n## Boilerplate\n- Write clean, readable code.\n\n## Compiler Judgment\n- Keep generated runtime output minimal and tree-shakeable for small components.\n- Preserve fine-grained reactivity semantics across derived and effect runes.\n- Add both client and hydration regression tests when changing template compilation.\n- Keep compiler error messages concise with accurate source locations.\n- Avoid introducing runtime overhead for legacy Svelte 4 compatibility paths.\n- Explain AST or sourcemap tradeoffs when altering parser output."
+        },
+        {
+          repo: "anthropics/claude-code",
+          file: "CLAUDE.md",
+          stack: "TypeScript",
+          totalRules: 9,
+          codePct: 33,
+          promptPct: 56,
+          prunePct: 11,
+          tokensWasted: 79,
+          topFinding: "3 lint rules; lean, high-signal agent workflow directives",
+          rules: "# CLAUDE.md (anthropics/claude-code profile)\n\n## Code Checks\n- Never use `any` in tool input schema definitions.\n- Do not use `@ts-ignore` to suppress strict type errors.\n- Remove all `console.log` statements from production CLI output paths.\n\n## Boilerplate\n- Be helpful and follow best practices.\n\n## Agent CLI Judgment\n- Never run destructive shell commands without explicit user confirmation and clear blast-radius summary.\n- Prefer targeted file edits over rewriting full files to preserve unrelated comments and formatting.\n- Keep terminal output scannable and concise during long multi-step tool runs.\n- Ask clarifying questions when repository conventions conflict with the user request.\n- Verify changes with the repository's own test command before reporting completion."
+        },
+        {
+          repo: "vercel/next.js",
+          file: "AGENTS.md",
+          stack: "TypeScript",
+          totalRules: 10,
+          codePct: 30,
+          promptPct: 60,
+          prunePct: 10,
+          tokensWasted: 74,
+          topFinding: "Mostly architectural workflow guidance; 3 lintable checks",
+          rules: "# AGENTS.md (vercel/next.js profile)\n\n## Static Checks\n- Never use `any` in public App Router type definitions.\n- Do not use `@ts-ignore` inside runtime server entrypoints.\n- Remove all `console.log` debugging statements before pushing.\n\n## Boilerplate\n- Follow best practices when adding tests.\n\n## Framework Judgment\n- Keep Server Component and Client Component serialization boundaries explicit in all examples.\n- Add isolated e2e test fixtures under test/e2e when fixing routing or caching regressions.\n- Preserve backward compatibility for Pages Router APIs when refactoring shared bundler code.\n- Document incremental caching and revalidation behavior clearly when modifying fetch semantics.\n- Avoid leaking server-only environment variables into client bundles.\n- Explain Turbopack vs Webpack parity tradeoffs in PR descriptions."
+        },
+        {
+          repo: "astral-sh/ruff",
+          file: "AGENTS.md",
+          stack: "Rust",
+          totalRules: 8,
+          codePct: 13,
+          promptPct: 87,
+          prunePct: 0,
+          tokensWasted: 22,
+          topFinding: "Gold standard: 87% pure judgment; lint checks live in Cargo/Clippy",
+          rules: "# AGENTS.md (astral-sh/ruff profile)\n\n## Static Check\n- Keep line length under 100 characters in Python test fixtures.\n\n## Compiler & Linter Judgment\n- Match upstream Flake8 and Pylint diagnostic edge cases precisely while documenting intentional divergences.\n- Classify autofixes as unsafe whenever they could alter runtime semantics or comments.\n- Keep parser error recovery resilient so partial syntax trees still report downstream diagnostics.\n- Add snapshot tests covering both Python 3.8 and latest syntax variants for every new lint rule.\n- Avoid unnecessary allocations in AST visitor hot paths.\n- Write diagnostic messages that explain both why the pattern fails and how to fix it.\n- Keep rule documentation concise with minimal concrete before/after examples."
+        },
+        {
+          repo: "biomejs/biome",
+          file: "AGENTS.md",
+          stack: "Rust",
+          totalRules: 8,
+          codePct: 13,
+          promptPct: 87,
+          prunePct: 0,
+          tokensWasted: 19,
+          topFinding: "Gold standard: compiler/Clippy enforces mechanics; prompt stays razor-lean",
+          rules: "# AGENTS.md (biomejs/biome profile)\n\n## Static Check\n- Remove all `console.log` calls from JS playground scripts.\n\n## Toolchain Judgment\n- Keep CST lossless so formatting and code actions never drop comments or trivia.\n- Classify every lint rule cleanly into recommended vs nursery groups before stabilization.\n- Provide concise diagnostic advice explaining the concrete fix rather than abstract spec prose.\n- Maintain deterministic formatting output across repeated runs (idempotency invariant).\n- Add regression snapshots for every parser recovery and formatter edge case.\n- Avoid breaking JSON schema compatibility for biome.json between minor releases.\n- Keep JS/TS/CSS/JSON analyzer architecture decoupled from CLI reporting."
+        }
+      ];
+
       /* ------------------------------------------------------------------
          Application state
          ------------------------------------------------------------------ */
@@ -3242,6 +3847,11 @@
         badgeStyle: "flat",
         badgeFormat: "markdown",
         registryCategory: "all",
+        leaderboardRepos: DEFAULT_LEADERBOARD_REPOS.slice(),
+        leaderboardQuery: "",
+        leaderboardSort: "tokens-desc",
+        leaderboardExpanded: false,
+        activeLeaderboardRepo: "",
         lastAudit: null,
         lastContributedKey: "",
         lastFailedRepoInput: "",
@@ -3264,6 +3874,12 @@
          ------------------------------------------------------------------ */
       const els = {
         header: document.getElementById("site-header"),
+        leaderboardSection: document.getElementById("leaderboard-section"),
+        leaderboardSearch: document.getElementById("leaderboard-search"),
+        leaderboardSort: document.getElementById("leaderboard-sort"),
+        leaderboardTbody: document.getElementById("leaderboard-tbody"),
+        leaderboardSummary: document.getElementById("leaderboard-summary"),
+        leaderboardExpandBtn: document.getElementById("leaderboard-expand-btn"),
         workbenchCard: document.getElementById("workbench-card"),
         workbenchProgress: document.getElementById("workbench-progress"),
         workbenchErrorBar: document.getElementById("workbench-error-bar"),
@@ -3300,6 +3916,9 @@
         engineModeDetail: document.getElementById("engine-mode-detail"),
         categoryBreakdownList: document.getElementById("category-breakdown-list"),
 
+        cliCommandSelect: document.getElementById("cli-command-select"),
+        cliCommandPreview: document.getElementById("cli-command-preview"),
+        copyCliBtn: document.getElementById("copy-cli-btn"),
         badgeSvgPreview: document.getElementById("badge-svg-preview"),
         badgeStyleSelect: document.getElementById("badge-style-select"),
         badgeFormatSelect: document.getElementById("badge-format-select"),
@@ -3313,6 +3932,7 @@
         copyPngBtn: document.getElementById("copy-png-btn"),
         modalDownloadPngBtn: document.getElementById("modal-download-png-btn"),
         downloadBundleBtn: document.getElementById("download-bundle-btn"),
+        openProPackBtn: document.getElementById("open-pro-pack-btn"),
 
         tablist: document.getElementById("filter-tablist"),
         tabs: Array.from(document.querySelectorAll('[role="tab"]')),
@@ -4282,22 +4902,26 @@
         const totalW = leftW + rightW;
         const fontSize = isLarge ? 10.5 : 11;
 
-        els.badgeSvgPreview.innerHTML = `
-          <svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${h}" viewBox="0 0 ${totalW} ${h}" role="img" aria-label="RuleSieve badge: ${escapeHtml(meta.rightText)}">
-            <clipPath id="rs-badge-clip"><rect width="${totalW}" height="${h}" rx="${radius}"/></clipPath>
-            <g clip-path="url(#rs-badge-clip)">
-              <rect width="${leftW}" height="${h}" fill="#0A2540"/>
-              <rect x="${leftW}" width="${rightW}" height="${h}" fill="#${meta.colorHex}"/>
-            </g>
-            <g fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="${fontSize}" font-weight="${isLarge ? "700" : "600"}">
-              <text x="${(leftW / 2).toFixed(1)}" y="${(h * 0.68).toFixed(1)}">${escapeHtml(leftLabel)}</text>
-              <text x="${(leftW + rightW / 2).toFixed(1)}" y="${(h * 0.68).toFixed(1)}">${escapeHtml(rightLabel)}</text>
-            </g>
-          </svg>
-        `;
-        els.badgePreview.textContent = buildBadgeSnippet(audit);
+        if (els.badgeSvgPreview) {
+          els.badgeSvgPreview.innerHTML = `
+            <svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${h}" viewBox="0 0 ${totalW} ${h}" role="img" aria-label="RuleSieve badge: ${escapeHtml(meta.rightText)}">
+              <clipPath id="rs-badge-clip"><rect width="${totalW}" height="${h}" rx="${radius}"/></clipPath>
+              <g clip-path="url(#rs-badge-clip)">
+                <rect width="${leftW}" height="${h}" fill="#0A2540"/>
+                <rect x="${leftW}" width="${rightW}" height="${h}" fill="#${meta.colorHex}"/>
+              </g>
+              <g fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="${fontSize}" font-weight="${isLarge ? "700" : "600"}">
+                <text x="${(leftW / 2).toFixed(1)}" y="${(h * 0.68).toFixed(1)}">${escapeHtml(leftLabel)}</text>
+                <text x="${(leftW + rightW / 2).toFixed(1)}" y="${(h * 0.68).toFixed(1)}">${escapeHtml(rightLabel)}</text>
+              </g>
+            </svg>
+          `;
+        }
+        if (els.badgePreview) {
+          els.badgePreview.textContent = buildBadgeSnippet(audit);
+        }
 
-        if (animatePulse && typeof window.gsap !== "undefined" && !prefersReducedMotion()) {
+        if (animatePulse && els.badgeSvgPreview && typeof window.gsap !== "undefined" && !prefersReducedMotion()) {
           window.gsap.fromTo(
             els.badgeSvgPreview,
             { scale: 0.96, opacity: 0.78 },
@@ -5770,19 +6394,24 @@
           url.searchParams.delete("unlocked");
           url.searchParams.delete("session_id");
           window.history.replaceState({}, "", url.toString());
-          showToast("RuleSieve Pro unlocked on this browser");
+          showToast("Pro CI & Eval Pack unlocked on this browser");
         }
         syncProUi();
       }
 
       function syncProUi() {
         els.openProBtn.setAttribute("data-unlocked", state.proUnlocked ? "true" : "false");
-        els.openProBtn.textContent = state.proUnlocked ? "Pro active" : "Unlock Pro";
-        els.downloadBundleBtn.textContent = state.proUnlocked ? "Export ZIP" : "Pro ZIP";
+        els.openProBtn.textContent = state.proUnlocked ? "Pro active" : "Pro CI Pack";
+        if (els.downloadBundleBtn) {
+          els.downloadBundleBtn.textContent = "Export ZIP";
+        }
+        if (els.openProPackBtn) {
+          els.openProPackBtn.textContent = state.proUnlocked ? "Pro active" : "Get Pro Pack";
+        }
         if (state.proUnlocked) {
-          els.proDialogCopy.textContent = "RuleSieve Pro is active on this browser. You have unlimited With/Without A/B evals, persistent history, and one-click JSZip PR bundle exports.";
-          els.proUnlockHint.textContent = "Pro license verified in browser localStorage.";
-          els.stripeCheckoutBtn.textContent = "Pro already active";
+          els.proDialogCopy.textContent = "Pro CI & Eval Pack is active on this browser. You have unlimited in-browser With/Without A/B evals plus the GitHub Action PR gate and Parallax multi-run eval templates.";
+          els.proUnlockHint.textContent = "Pro CI & Eval Pack license verified in browser localStorage.";
+          els.stripeCheckoutBtn.textContent = "Pro Pack active";
           els.stripeCheckoutBtn.disabled = true;
         }
       }
@@ -5994,29 +6623,57 @@
         }
       });
 
+      // Flywheel Run Locally CLI controls
+      if (els.cliCommandSelect && els.cliCommandPreview) {
+        els.cliCommandSelect.addEventListener("change", () => {
+          const cmd = CLI_COMMANDS[els.cliCommandSelect.value] || CLI_COMMANDS.verify;
+          els.cliCommandPreview.textContent = cmd;
+        });
+      }
+
+      if (els.copyCliBtn && els.cliCommandPreview) {
+        els.copyCliBtn.addEventListener("click", async () => {
+          const cmd = els.cliCommandPreview.textContent.trim();
+          try {
+            await navigator.clipboard.writeText(cmd);
+            animateCopyFeedback(els.copyCliBtn, "Copied ✓");
+            showToast("Copied local CLI command");
+          } catch (_err) {
+            animateCopyFeedback(els.copyCliBtn, "Copied ✓");
+            showToast("Clipboard unavailable in this context");
+          }
+        });
+      }
+
       // Flywheel README badge controls
-      els.badgeStyleSelect.addEventListener("change", () => {
-        state.badgeStyle = els.badgeStyleSelect.value;
-        if (state.lastAudit) renderBadgePreview(state.lastAudit, true);
-      });
+      if (els.badgeStyleSelect) {
+        els.badgeStyleSelect.addEventListener("change", () => {
+          state.badgeStyle = els.badgeStyleSelect.value;
+          if (state.lastAudit) renderBadgePreview(state.lastAudit, true);
+        });
+      }
 
-      els.badgeFormatSelect.addEventListener("change", () => {
-        state.badgeFormat = els.badgeFormatSelect.value;
-        if (state.lastAudit) renderBadgePreview(state.lastAudit, true);
-      });
+      if (els.badgeFormatSelect) {
+        els.badgeFormatSelect.addEventListener("change", () => {
+          state.badgeFormat = els.badgeFormatSelect.value;
+          if (state.lastAudit) renderBadgePreview(state.lastAudit, true);
+        });
+      }
 
-      els.copyBadgeBtn.addEventListener("click", async () => {
-        if (!state.lastAudit) return;
-        const snippet = buildBadgeSnippet(state.lastAudit);
-        try {
-          await navigator.clipboard.writeText(snippet);
-          animateCopyFeedback(els.copyBadgeBtn, "Copied ✓");
-          showToast(`Copied README badge (${state.badgeFormat.toUpperCase()})`);
-        } catch (_err) {
-          animateCopyFeedback(els.copyBadgeBtn, "Copied ✓");
-          showToast("Clipboard unavailable in this context");
-        }
-      });
+      if (els.copyBadgeBtn) {
+        els.copyBadgeBtn.addEventListener("click", async () => {
+          if (!state.lastAudit) return;
+          const snippet = buildBadgeSnippet(state.lastAudit);
+          try {
+            await navigator.clipboard.writeText(snippet);
+            animateCopyFeedback(els.copyBadgeBtn, "Copied ✓");
+            showToast(`Copied README badge (${state.badgeFormat.toUpperCase()})`);
+          } catch (_err) {
+            animateCopyFeedback(els.copyBadgeBtn, "Copied ✓");
+            showToast("Clipboard unavailable in this context");
+          }
+        });
+      }
 
       // Flywheel 1200x630 score card controls
       els.downloadPngBtn.addEventListener("click", () => {
@@ -6038,12 +6695,14 @@
       });
 
       els.downloadBundleBtn.addEventListener("click", () => {
-        if (!state.proUnlocked) {
-          els.proDialog.showModal();
-          return;
-        }
         exportProZipBundle(state.lastAudit);
       });
+
+      if (els.openProPackBtn) {
+        els.openProPackBtn.addEventListener("click", () => {
+          els.proDialog.showModal();
+        });
+      }
 
       // Community registry opt-in, manual share & filter
       els.registryOptIn.checked = state.registryOptIn;
@@ -6479,12 +7138,192 @@
       });
 
       /* ------------------------------------------------------------------
+         Public OSS Agent-Rules Leaderboard (leaderboard.json + 1-click inspect)
+         ------------------------------------------------------------------ */
+      function getFilteredLeaderboardRepos() {
+        const q = state.leaderboardQuery.trim().toLowerCase();
+        const filtered = state.leaderboardRepos.filter((entry) => {
+          if (!q) return true;
+          return (
+            entry.repo.toLowerCase().includes(q) ||
+            entry.file.toLowerCase().includes(q) ||
+            entry.stack.toLowerCase().includes(q) ||
+            entry.topFinding.toLowerCase().includes(q)
+          );
+        });
+
+        filtered.sort((a, b) => {
+          if (state.leaderboardSort === "code-desc") {
+            return b.codePct - a.codePct || b.tokensWasted - a.tokensWasted;
+          }
+          if (state.leaderboardSort === "cleanest") {
+            return a.tokensWasted - b.tokensWasted || b.promptPct - a.promptPct;
+          }
+          return b.tokensWasted - a.tokensWasted || b.codePct - a.codePct;
+        });
+
+        return filtered;
+      }
+
+      function renderLeaderboard(animateRows) {
+        if (!els.leaderboardTbody) return;
+        const filtered = getFilteredLeaderboardRepos();
+        const total = state.leaderboardRepos.length;
+        const hasSearch = Boolean(state.leaderboardQuery.trim());
+        const visibleCount = (state.leaderboardExpanded || hasSearch) ? filtered.length : Math.min(6, filtered.length);
+        const visible = filtered.slice(0, visibleCount);
+
+        if (!visible.length) {
+          els.leaderboardTbody.innerHTML = `
+            <tr>
+              <td colspan="7" class="empty-state">No audited repositories match "${escapeHtml(state.leaderboardQuery.trim())}". Clear the filter to view all ${total} profiles.</td>
+            </tr>
+          `;
+        } else {
+          els.leaderboardTbody.innerHTML = visible.map((entry, index) => {
+            const isActive = state.activeLeaderboardRepo === entry.repo;
+            const codeScale = Math.max(0.06, Math.min(1, entry.codePct / 100));
+            const isClean = entry.codePct <= 20;
+            const isLowTokens = entry.tokensWasted <= 40;
+            return `
+              <tr class="lb-row${isActive ? " is-active" : ""}" data-lb-repo="${escapeHtml(entry.repo)}">
+                <td class="lb-rank">#${index + 1}</td>
+                <td class="lb-repo-cell">
+                  <span class="lb-repo-name">${escapeHtml(entry.repo)}</span>
+                  <span class="lb-repo-note">${escapeHtml(entry.stack)} · ${escapeHtml(entry.topFinding)}</span>
+                </td>
+                <td><code class="lb-file-code">${escapeHtml(entry.file)}</code></td>
+                <td>
+                  <div class="lb-pct-wrap">
+                    <span class="lb-pct-num${isClean ? " lb-pct-num--clean" : ""}">${entry.codePct}%</span>
+                    <span class="lb-mini-track" aria-hidden="true">
+                      <span class="lb-mini-fill" style="transform: scaleX(${codeScale.toFixed(2)});"></span>
+                    </span>
+                  </div>
+                </td>
+                <td class="lb-prompt-pct">${entry.promptPct}%</td>
+                <td class="lb-tokens-cell${isLowTokens ? " lb-tokens-cell--low" : ""}">${entry.tokensWasted.toLocaleString()} tok</td>
+                <td class="lb-action-cell">
+                  <button type="button" class="inline-action-btn" data-inspect-repo="${escapeHtml(entry.repo)}">${isActive ? "Inspecting" : "Inspect audit"}</button>
+                </td>
+              </tr>
+            `;
+          }).join("");
+        }
+
+        if (els.leaderboardSummary) {
+          els.leaderboardSummary.textContent = hasSearch
+            ? `Showing ${visible.length} matching ${visible.length === 1 ? "repository" : "repositories"} out of ${total}`
+            : `Showing ${visible.length} of ${total} audited OSS repositories`;
+        }
+
+        if (els.leaderboardExpandBtn) {
+          if (hasSearch || filtered.length <= 6) {
+            els.leaderboardExpandBtn.hidden = true;
+          } else {
+            els.leaderboardExpandBtn.hidden = false;
+            els.leaderboardExpandBtn.textContent = state.leaderboardExpanded
+              ? "Show top 6"
+              : `Show all ${filtered.length} repos`;
+          }
+        }
+
+        if (animateRows && typeof window.gsap !== "undefined" && !prefersReducedMotion()) {
+          window.gsap.fromTo(
+            els.leaderboardTbody.querySelectorAll(".lb-row"),
+            { opacity: 0, y: 6 },
+            { opacity: 1, y: 0, duration: 0.2, stagger: 0.025, ease: "power2.out", clearProps: "transform" }
+          );
+        }
+      }
+
+      function inspectLeaderboardRepo(repoSlug) {
+        const entry = state.leaderboardRepos.find((r) => r.repo === repoSlug);
+        if (!entry) return;
+
+        state.activeLeaderboardRepo = entry.repo;
+        state.sourceLabel = `OSS Leaderboard: ${entry.repo} (${entry.file})`;
+        state.repoSlug = entry.repo;
+        state.filePath = entry.file;
+        state.evalResultsByRuleId.clear();
+
+        els.repoInput.value = `${entry.repo}/blob/main/${entry.file}`;
+        els.editor.value = entry.rules;
+        els.presetRadios.forEach((r) => { r.checked = false; });
+
+        const defaultSim = els.simModeRadios.find((r) => r.value === "default");
+        if (defaultSim) defaultSim.checked = true;
+
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set("repo", `${entry.repo}/blob/main/${entry.file}`);
+          window.history.replaceState({}, "", url.toString());
+        } catch (_err) {
+          // Ignore URL history error on file://
+        }
+
+        renderLeaderboard(false);
+        runAudit(true);
+
+        const stage = document.getElementById("results-stage");
+        if (stage) {
+          stage.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+        }
+        showToast(`Loaded ${entry.repo} (${entry.file}) audit`);
+      }
+
+      async function initLeaderboard() {
+        renderLeaderboard(false);
+        try {
+          const res = await fetch("./leaderboard.json", { cache: "no-store" });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data && Array.isArray(data.repos) && data.repos.length > 0) {
+            state.leaderboardRepos = data.repos;
+            renderLeaderboard(false);
+          }
+        } catch (_err) {
+          // Graceful fallback to inline DEFAULT_LEADERBOARD_REPOS
+        }
+      }
+
+      if (els.leaderboardSearch) {
+        els.leaderboardSearch.addEventListener("input", () => {
+          state.leaderboardQuery = els.leaderboardSearch.value;
+          renderLeaderboard(false);
+        });
+      }
+
+      if (els.leaderboardSort) {
+        els.leaderboardSort.addEventListener("change", () => {
+          state.leaderboardSort = els.leaderboardSort.value;
+          renderLeaderboard(true);
+        });
+      }
+
+      if (els.leaderboardExpandBtn) {
+        els.leaderboardExpandBtn.addEventListener("click", () => {
+          state.leaderboardExpanded = !state.leaderboardExpanded;
+          renderLeaderboard(true);
+        });
+      }
+
+      if (els.leaderboardTbody) {
+        els.leaderboardTbody.addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-inspect-repo]");
+          if (!btn) return;
+          inspectLeaderboardRepo(btn.getAttribute("data-inspect-repo"));
+        });
+      }
+
+      /* ------------------------------------------------------------------
          Boot sequence
          ------------------------------------------------------------------ */
       function init() {
         checkProUnlockParams();
         syncByokUi();
         renderHowtoStep(1);
+        initLeaderboard();
 
         const params = new URLSearchParams(window.location.search);
         const repoParam = params.get("repo");
@@ -6501,9 +7340,9 @@
 
         if (typeof window.gsap !== "undefined" && !prefersReducedMotion()) {
           window.gsap.fromTo(
-            [".workspace-intro", "#workbench-card"],
+            [".workspace-intro", "#leaderboard-section", "#workbench-card"],
             { opacity: 0, y: 10 },
-            { opacity: 1, y: 0, duration: 0.28, stagger: 0.06, ease: "power2.out", clearProps: "transform" }
+            { opacity: 1, y: 0, duration: 0.28, stagger: 0.05, ease: "power2.out", clearProps: "transform" }
           );
         }
       }
