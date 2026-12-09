@@ -13,8 +13,8 @@
 - [x] Output terminal Enforcement Score, `AGENTS.cleaned.md`, verified check files, and a runnable `parallax-eval.json` (3–5 test cases + grading rubric per judgment rule).
 
 ## Phase 3: Pro CI Pack & Open-Source Packaging
-- [ ] Create `pro-pack/` template structure (GitHub Action `rulesieve-guard.yml` that comments on PRs adding lintable rules to `AGENTS.md`, plus `parallax-runner.mjs`).
-- [ ] Add `LICENSE` (MIT) and a sharp `README.md` featuring the live leaderboard link (`https://rule-sieve.pages.dev/`), CLI quickstart, and Pro CI Pack link.
+- [x] Create `pro-pack/` template structure (GitHub Action `rulesieve-guard.yml` that comments on PRs adding lintable rules to `AGENTS.md`, plus `parallax-runner.mjs`).
+- [x] Add `LICENSE` (MIT) and a sharp `README.md` featuring the live leaderboard link (`https://rule-sieve.pages.dev/`), CLI quickstart, and Pro CI Pack link.
 
 ## Phase 4: Verify & Ship
 - [ ] Test `cli/rulesieve.mjs` against `~/agy-proj/rule-sieve` and a sample JS/TS repo.
