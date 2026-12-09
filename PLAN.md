@@ -7,10 +7,10 @@
 - [x] Re-frame Pro CTA around the **$29 Pro CI & Eval Pack** (GitHub Action PR gate + Parallax multi-run eval suite) instead of paywalling basic browser copy-paste.
 
 ## Phase 2: Build Zero-Dependency Local CLI (`cli/rulesieve.mjs`)
-- [ ] Create `cli/rulesieve.mjs` using only Node built-ins (`node:fs`, `node:path`, `node:child_process`).
-- [ ] Auto-detect repo environment: `package.json`, ESLint (flat config vs `.eslintrc`), Biome (`biome.json`), TypeScript (`tsconfig.json`), and rule files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.cursor/rules/*`).
-- [ ] Classify rules, generate repo-aware check snippets + temporary failing fixture files, and **execute the local linter** (`npx eslint` / `npx biome`) to confirm each generated check actually catches the failing fixture.
-- [ ] Output terminal Enforcement Score, `AGENTS.cleaned.md`, verified check files, and a runnable `parallax-eval.json` (3–5 test cases + grading rubric per judgment rule).
+- [x] Create `cli/rulesieve.mjs` using only Node built-ins (`node:fs`, `node:path`, `node:child_process`).
+- [x] Auto-detect repo environment: `package.json`, ESLint (flat config vs `.eslintrc`), Biome (`biome.json`), TypeScript (`tsconfig.json`), and rule files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.cursor/rules/*`).
+- [x] Classify rules, generate repo-aware check snippets + temporary failing fixture files, and **execute the local linter** (`npx eslint` / `npx biome`) to confirm each generated check actually catches the failing fixture.
+- [x] Output terminal Enforcement Score, `AGENTS.cleaned.md`, verified check files, and a runnable `parallax-eval.json` (3–5 test cases + grading rubric per judgment rule).
 
 ## Phase 3: Pro CI Pack & Open-Source Packaging
 - [ ] Create `pro-pack/` template structure (GitHub Action `rulesieve-guard.yml` that comments on PRs adding lintable rules to `AGENTS.md`, plus `parallax-runner.mjs`).
