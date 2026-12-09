@@ -18,7 +18,7 @@ import os from "node:os";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
 
-const VERSION = "0.2.0";
+const VERSION = "1.0.0";
 
 /* --------------------------------------------------------------------------
    CLI Argument Parsing & Terminal Colors
@@ -30,6 +30,7 @@ function parseArgs(argv) {
     verify: false,
     outDir: null,
     json: false,
+    leaderboardEntry: null,
     failOnCode: false,
     maxCode: null,
     noColor: Boolean(process.env.NO_COLOR) || !process.stdout.isTTY,
@@ -47,6 +48,16 @@ function parseArgs(argv) {
       opts.verify = true;
     } else if (arg === "--json") {
       opts.json = true;
+    } else if (arg === "--leaderboard-entry") {
+      const next = argv[i + 1];
+      if (next && !next.startsWith("-")) {
+        opts.leaderboardEntry = next;
+        i += 1;
+      } else {
+        opts.leaderboardEntry = "owner/repo";
+      }
+    } else if (arg.startsWith("--leaderboard-entry=")) {
+      opts.leaderboardEntry = arg.slice("--leaderboard-entry=".length) || "owner/repo";
     } else if (arg === "--no-color") {
       opts.noColor = true;
     } else if (arg === "--fail-on-code") {
@@ -136,22 +147,24 @@ Usage:
   node cli/rulesieve.mjs [file-or-dir] [options]
 
 Options:
-  --verify              Generate temporary failing fixtures and execute local linters
-                        (ESLint, Biome, Ruff, ripgrep, or Node matcher) to verify checks
-  --out, -o <dir>       Write cleaned rule file, check configs, parallax-eval.json,
-                        and rulesieve-report.json (default when flag omitted: ./rulesieve-out)
-  --repo, -r <dir>      Target repository root to inspect for package.json / linter configs
-  --json                Output machine-readable JSON audit & verification report to stdout
-  --fail-on-code        Exit with code 1 if any deterministic lintable rules remain in prompts
-  --max-code <N>        Exit with code 1 if deterministic lintable rule count exceeds N
-  --no-color            Disable ANSI colors in terminal output
-  -v, --version         Show CLI version
-  -h, --help            Show this help message
+  --verify                       Generate temporary failing fixtures and execute local linters
+                                 (ESLint, Biome, Ruff, ripgrep, or Node matcher) to verify checks
+  --out, -o <dir>                Write cleaned rule file, check configs, parallax-eval.json,
+                                 and rulesieve-report.json (default when flag omitted: ./rulesieve-out)
+  --repo, -r <dir>               Target repository root to inspect for package.json / linter configs
+  --json                         Output machine-readable JSON audit & verification report to stdout
+  --leaderboard-entry <slug>     Emit a ready-to-paste leaderboard.json entry for owner/repo
+  --fail-on-code                 Exit with code 1 if any deterministic lintable rules remain in prompts
+  --max-code <N>                 Exit with code 1 if deterministic lintable rule count exceeds N
+  --no-color                     Disable ANSI colors in terminal output
+  -v, --version                  Show CLI version
+  -h, --help                     Show this help message
 
 Examples:
   node cli/rulesieve.mjs --verify
   node cli/rulesieve.mjs ./AGENTS.md
   node cli/rulesieve.mjs ./my-app --verify --out ./rulesieve-out
+  node cli/rulesieve.mjs --leaderboard-entry owner/repo
   node cli/rulesieve.mjs --json --max-code 0`);
 }
 
@@ -370,7 +383,10 @@ function detectRepoEnvironment(repoDir) {
   const rootRuleCandidates = [
     "AGENTS.md",
     "CLAUDE.md",
+    ".claude/CLAUDE.md",
     ".cursorrules",
+    ".windsurfrules",
+    ".clinerules",
     "GEMINI.md",
     ".github/copilot-instructions.md"
   ];
@@ -381,12 +397,14 @@ function detectRepoEnvironment(repoDir) {
     }
   }
 
-  const cursorRulesDir = path.join(repoDir, ".cursor", "rules");
-  if (fs.existsSync(cursorRulesDir) && fs.statSync(cursorRulesDir).isDirectory()) {
-    const entries = fs.readdirSync(cursorRulesDir).sort();
-    for (const entry of entries) {
-      if (/\.(mdc|md|txt)$/i.test(entry)) {
-        env.ruleFiles.push(path.join(".cursor", "rules", entry));
+  for (const ruleDirRel of [path.join(".cursor", "rules"), ".clinerules"]) {
+    const dirFull = path.join(repoDir, ruleDirRel);
+    if (fs.existsSync(dirFull) && fs.statSync(dirFull).isDirectory()) {
+      const entries = fs.readdirSync(dirFull).sort();
+      for (const entry of entries) {
+        if (/\.(mdc|md|txt)$/i.test(entry)) {
+          env.ruleFiles.push(path.join(ruleDirRel, entry));
+        }
       }
     }
   }
@@ -1950,7 +1968,44 @@ function main() {
     results.push({ relFile, audit, verification, writtenFiles });
   }
 
-  if (opts.json) {
+  if (opts.leaderboardEntry) {
+    const primary = results[0];
+    const rawContent = fs
+      .readFileSync(targetFiles[0], "utf8")
+      .replace(/\u2014/g, " - ")
+      .replace(/\s+\u2013\s+/g, " - ");
+    const stackLabel = env.python.detected && !env.typescript.detected
+      ? "Python"
+      : env.dependencies.next
+        ? "Next.js"
+        : env.typescript.detected
+          ? "TypeScript"
+          : "JavaScript";
+    const codePct = primary.audit.codePct;
+    const promptPct = primary.audit.promptPct;
+    const prunePct = Math.max(0, 100 - codePct - promptPct);
+    const finding =
+      primary.audit.codeCount > 0
+        ? `${primary.audit.codeCount} deterministic ${primary.audit.codeCount === 1 ? "directive" : "directives"} can shift to code checks while ${primary.audit.evalCount} architectural judgment ${primary.audit.evalCount === 1 ? "rule" : "rules"} stay in prompt context.`
+        : `Lean prompt profile with ${primary.audit.evalCount} architectural judgment ${primary.audit.evalCount === 1 ? "rule" : "rules"} and zero deterministic lint bloat.`;
+    const slug =
+      opts.leaderboardEntry.includes("/") && opts.leaderboardEntry !== "owner/repo"
+        ? opts.leaderboardEntry
+        : `owner/${env.repoName}`;
+    const entry = {
+      repo: slug,
+      file: primary.relFile.replace(/\\/g, "/"),
+      stack: stackLabel,
+      totalRules: primary.audit.totalRules,
+      codePct,
+      promptPct,
+      prunePct,
+      tokensWasted: primary.audit.tokensWastedPerRun,
+      topFinding: finding,
+      rules: rawContent
+    };
+    console.log(JSON.stringify(entry, null, 2));
+  } else if (opts.json) {
     const payload = {
       schema: "rulesieve.cli.v1",
       version: VERSION,
