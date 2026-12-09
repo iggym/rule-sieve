@@ -1,22 +1,22 @@
-# PLAN.md — Phased Build Roadmap
+# PLAN.md — Pivot Roadmap (Leverage Existing `index.html` + Add CLI)
 
-## Phase 1: `gemini-frontend-design` Workbench, Local Engine & Direct Manipulation
-- [x] Build single-file `index.html` implementing all 5 dimensions of `gemini-frontend-design` and `DESIGN.md`.
-- [x] Implement `?repo=` URL auto-loader, tactile drag-and-drop reader, and 3 sample presets.
-- [x] Build local zero-key rule classifier (`IMPORT_BOUNDARY`, `TYPE_CHECK`, `BAN_RULE`, `STYLE_LINT`, `JUDGMENT`) + deterministic ESLint/Biome/ripgrep check & failing example generator.
-- [x] Wire GSAP 3 animated interactivity: live rule-state toggles (real-time tweening of ratio bar, token counter, and percentile), staggered tab filtering, and tactile copy feedback.
+## Phase 1: Evolve Existing `index.html` into Public OSS Leaderboard + Workbench
+- [ ] Keep existing rule-pruning simulator, GSAP animations, and Canvas PNG score card in `index.html`.
+- [ ] Add a **Public OSS Leaderboard** section at the top of the workbench backed by an inline/fetchable `leaderboard.json` dataset (15 real-world OSS repo profiles with Code %, Prompt %, Tokens Wasted/Run, and 1-click "Inspect Audit" loader).
+- [ ] Replace generic README-badge focus with a **Run Locally on Private Repos** CLI panel (1-click copy command for `cli/rulesieve.mjs` + "Submit Repo to Leaderboard" GitHub PR link).
+- [ ] Re-frame Pro CTA around the **$29 Pro CI & Eval Pack** (GitHub Action PR gate + Parallax multi-run eval suite) instead of paywalling basic browser copy-paste.
 
-## Phase 2: Built-In Flywheel & Network Effect Modules
-- [x] **README Badge Generator:** Live-updating shields.io Markdown badge synced to current pruned score, linking to `https://rule-sieve.pages.dev/?repo=<current_repo>`.
-- [x] **Viral Score Card PNG:** Client-side HTML5 `<canvas>` renderer exporting a 1200x630 shareable audit card.
-- [x] **Community Rule Registry & Benchmark Percentile:** Initial seed percentiles + opt-in "Share anonymized rule patterns" action.
+## Phase 2: Build Zero-Dependency Local CLI (`cli/rulesieve.mjs`)
+- [ ] Create `cli/rulesieve.mjs` using only Node built-ins (`node:fs`, `node:path`, `node:child_process`).
+- [ ] Auto-detect repo environment: `package.json`, ESLint (flat config vs `.eslintrc`), Biome (`biome.json`), TypeScript (`tsconfig.json`), and rule files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.cursor/rules/*`).
+- [ ] Classify rules, generate repo-aware check snippets + temporary failing fixture files, and **execute the local linter** (`npx eslint` / `npx biome`) to confirm each generated check actually catches the failing fixture.
+- [ ] Output terminal Enforcement Score, `AGENTS.cleaned.md`, verified check files, and a runnable `parallax-eval.json` (3–5 test cases + grading rubric per judgment rule).
 
-## Phase 3: BYOK Fallback Chain, Animated A/B Evals & Stripe Pro Unlock
-- [x] Add BYOK modal (`localStorage` keys for Gemini, Groq, optional CF Worker AI) with live connection test.
-- [x] Wire `callAI()` fallback chain (`Gemini -> Groq -> CF Workers AI`) for Deep Scan + animated With/Without A/B Eval diff reveal & delta meter (1 free eval gate).
-- [x] Wire Stripe Payment Link redirect (`?unlocked=true&session_id=...`) -> unlock unlimited evals, animated SVG score-history sparkline, and **JSZip Pro Bundle** (`AGENTS.cleaned.md`, lint configs, `.patch`, `parallax-eval.json`).
+## Phase 3: Pro CI Pack & Open-Source Packaging
+- [ ] Create `pro-pack/` template structure (GitHub Action `rulesieve-guard.yml` that comments on PRs adding lintable rules to `AGENTS.md`, plus `parallax-runner.mjs`).
+- [ ] Add `LICENSE` (MIT) and a sharp `README.md` featuring the live leaderboard link (`https://rule-sieve.pages.dev/`), CLI quickstart, and Pro CI Pack link.
 
-## Phase 4: Full-Dimension `gemini-frontend-design` Critique & Deploy
-- [x] Audit `index.html` in the browser tool at `1440px` and `390px` across all 5 `gemini-frontend-design` dimensions (hierarchy, typography/copy hygiene, layout, accessibility/focus, state completeness) + `prefers-reduced-motion`.
-- [x] Verify live rule-toggle tweening, `?repo=` auto-audit, PNG score card download, `?unlocked=true&session_id=test` unlock, and JSZip export.
-- [x] Deploy to Cloudflare Pages (`rule-sieve.pages.dev`).
+## Phase 4: Verify & Ship
+- [ ] Test `cli/rulesieve.mjs` against `~/agy-proj/rule-sieve` and a sample JS/TS repo.
+- [ ] Run `gemini-frontend-design` browser audit on updated `index.html` at `1440px` and `390px`.
+- [ ] Push to `ignatiusmw/rule-sieve` -> auto-deploys to `rule-sieve.pages.dev`.

@@ -1,20 +1,13 @@
-# GOAL.md — RuleSieve Product, Flywheel & Network Effects
+# GOAL.md — RuleSieve Leaderboard + CLI Wedge & Open-Source Strategy
 
-## Thesis
-Teams accumulate prompt rules (`AGENTS.md`, `CLAUDE.md`, `.cursor/rules`) that silently rot, burn tokens on every run, and cannot be verified. RuleSieve converts enforceable rules into code the team owns and proves via A/B evals whether remaining judgment rules actually work.
+## Core Wedge
+Developers will not paste private repos into a browser or trust unverified LLM lint configs. RuleSieve splits the job cleanly:
+1. **Public Web Leaderboard (`rule-sieve.pages.dev`):** Audits 15–20 famous open-source repos' `CLAUDE.md` / `AGENTS.md` / `.cursorrules` files, ranks them by **Code vs. Prompt Enforcement Score** and **Tokens Wasted / Run**, and generates shareable 1200x630 PNG score cards for X/LinkedIn.
+2. **Local CLI (`cli/rulesieve.mjs`):** Runs locally in private repos with zero dependencies, inspects real `package.json` + linter configs, verifies generated checks against actual failing fixtures, and outputs a clean `AGENTS.cleaned.md` + `parallax-eval.json` multi-run test suite.
 
-## Built-In Business Flywheel (Zero-CAC Growth Loop)
-1. **Audit (Free):** Paste rules or enter a public GitHub URL (`?repo=owner/repo`) -> instant deterministic **Code vs. Prompt Score** + **Tokens Wasted / Run**.
-2. **Viral Artifacts (Distribution):**
-   - **README Enforcement Badge:** 1-click copyable Markdown badge linking directly to `https://rule-sieve.pages.dev/?repo=owner/repo`.
-   - **Shareable Score Card (Client-Side Canvas PNG):** 1-click download of a crisp 1200x630 social card for X / LinkedIn threads.
-   - **Deep-Linkable Audits:** `?repo=owner/repo/blob/main/CLAUDE.md` auto-fetches and audits on load.
-3. **Monetize ($19 Pro Unlock via Stripe Payment Link):**
-   - Free tier: score, deterministic lint checks, and 1 free A/B eval.
-   - Pro: unlimited With/Without A/B Evals, 1-click **JSZip PR Bundle** (`AGENTS.cleaned.md`, ESLint/Biome/CI configs, `.patch`, `parallax-eval.json`), and historical score tracking.
-4. **Re-Entry:** Merged PR adds README badge -> external devs click badge -> audit their own repos -> cycle compounds.
-
-## Network Effects (Compounding Data Moat)
-- **Community Rule-to-Check Registry:** Opt-in 1-click contribution of anonymized `(rule pattern -> lint check + eval verdict)` records.
-- **Benchmark Gravity:** Displays *"Your repo beats X% of audited repos"* using registry percentiles.
-- **Parallax Funnel:** Pro exports include a `parallax-eval.json` harness spec.
+## Growth Flywheel (Open-Source + Content Loop)
+1. **Publish Leaderboard:** Ship pre-audited scores of popular OSS repos on `rule-sieve.pages.dev` -> post top/bottom rankings on X/HN -> drives immediate traffic and debate.
+2. **Try & Share:** Devs test their own public repo (`?repo=owner/repo`) or paste rules -> download PNG score card -> share on feeds.
+3. **Drop to CLI:** Every web audit surfaces a 1-click CLI command to run verified checks on private repos.
+4. **Monetize ($29 Pro CI Pack via Stripe):** Teams adopting the CLI buy the **Pro CI & Eval Pack** (drop-in `.github/workflows/rulesieve-guard.yml` PR gate + Parallax multi-run eval runner + team config templates).
+5. **Open-Source Moat:** Open-sourcing `index.html` + `cli/rulesieve.mjs` under MIT drives GitHub stars, community-submitted OSS leaderboard entries (via PR to `leaderboard.json`), and inbound leads for Parallax.
