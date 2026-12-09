@@ -1,4 +1,4 @@
-# DESIGN.md — Visual System & `gemini-frontend-design` Spec
+# DESIGN.md — Visual System, Animated Interactivity & `gemini-frontend-design` Spec
 
 ## Visual Direction
 Crisp gallery-light editorial workbench (**Stripe meets Apple meets Airbnb**). Open straight into the interactive RuleSieve workbench with clear figure-ground separation—no bloated marketing hero or 50/50 split.
@@ -22,19 +22,17 @@ Crisp gallery-light editorial workbench (**Stripe meets Apple meets Airbnb**). O
   --prune-tint: #FFE4E6;
 }
 
-## Typography & Copy Hygiene
-- **Font Families (Max 2):** System geometric sans + monospace.
-- **Body Scale (Max 3 sizes):** `16px` primary, `14px` secondary/controls, `13px` table/metadata floor.
-- **Copy Rules:** Sentence case everywhere; zero em-dashes or spaced en-dashes in HTML/JS strings; benefit-led headings; prose lines `<= 65ch`.
-- **Forbidden Patterns:** No eyebrow kickers, no decorative non-interactive pills/chips inside cards, no hero stat strip.
+## `gemini-frontend-design` Full-Dimension Compliance
+1. **Visual Hierarchy & First Impression:** Benefit-led headline (`-0.03em` tracking, `1.05` line-height, no italic splits). Zero pre-heading eyebrows/kickers, zero decorative non-interactive chips/badges, zero 3-4 column hero stat strips.
+2. **Typography & Copy Hygiene:** Max 2 font families (system geometric sans + monospace), max 3 body sizes (`16px` primary, `14px` controls, `13px` metadata floor). Sentence case everywhere; zero em-dashes or spaced en-dashes in UI strings; prose `<= 65ch`.
+3. **Layout & Spatial Rhythm:** Single-line sticky top nav; asymmetric results stage (left: live ratio bar, token savings, benchmark percentile; right: flywheel actions); generous whitespace and hairline borders.
+4. **Contrast, Accessibility & Responsiveness:** WCAG AA contrast on all text/controls; keyboard-navigable tabs/modals with visible focus rings; zero horizontal overflow at `390px` and `1440px`.
+5. **State Completeness:** Explicit empty, loading (skeleton/progress), success, error, and Pro-unlocked states with clear recovery actions.
 
-## Layout Stages
-1. **Single-Line Top Nav:** Wordmark left; BYOK Keys + Pro Unlock buttons right.
-2. **Primary Workbench:** Full-width elevated input card (GitHub URL auto-loader + drag/drop + 3 sample buttons + `Audit rules` CTA).
-3. **Asymmetric Results Stage:** Left column = Code vs. Prompt Ratio Bar, Tokens saved/run, Benchmark percentile. Right column = Flywheel Action Panel (Copy README Badge, Download X Score Card PNG, Download Pro JSZip Bundle).
-4. **Rule Audit List:** Filter tabs (`All`, `Enforce in code`, `Test with eval`, `Ready to delete`). Side-by-side code check + failing example, or live With/Without A/B diff.
-5. **Community Registry & History Strip:** Compact SVG score-over-time sparkline + 1-click "Contribute anonymized patterns" toggle.
-
-## Motion (`GSAP 3`)
-- `180ms-240ms` brisk `cubic-bezier(0.22, 1, 0.36, 1)` transitions on `transform` and `opacity` only.
-- Animated ratio bar fill and number count-up on audit completion; strict `prefers-reduced-motion` fallback.
+## Animated Interactivity & Direct-Manipulation Loops (GSAP 3)
+Motion must be functional and tied to user manipulation—never decorative idle loops.
+- **Live Rule-Pruning Simulator (Direct Manipulation):** Users can toggle any rule between `Enforce in code`, `Keep in prompt`, or `Delete`—the Code vs. Prompt ratio bar, Tokens Saved/Run counter, Benchmark Percentile, and README Badge preview tween smoothly in real time (`GSAP.to`, `220ms`, `power2.out`).
+- **Animated Filter & Re-Sort Transitions:** Switching tabs (`All`, `Enforce in code`, `Test with eval`, `Ready to delete`) choreographs card entrance/exit (`transform`/`opacity`, `stagger: 0.035`, `180ms-240ms`).
+- **Interactive A/B Diff Scrubber:** Side-by-side With vs. Without rule outputs expand via smooth height/clip-path reveal, with a delta-score meter animation (`-10` to `+10`).
+- **Tactile Micro-Feedback:** Copy buttons morph cleanly into a check state (`transform`/`opacity`), drag-and-drop zone highlights with hairline border + elevation shift, and score-history SVG sparkline draws on via `stroke-dashoffset`.
+- **Performance & Motion Safety:** Animate `transform`, `opacity`, and `clip-path` only. Never `transition: all`. Honor `@media (prefers-reduced-motion: reduce)` globally.
