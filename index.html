@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>RuleSieve | Turn agent prompt rules into verified code checks</title>
   <meta name="description" content="Audit AGENTS.md, CLAUDE.md, and Cursor rule files. Convert deterministic prompt rules into ESLint, Biome, and ripgrep checks with failing examples.">
+  <link rel="preload" as="image" href="./assets/hero-studio-bg.jpg" fetchpriority="high">
   <style>
     :root {
       --bg-page: #F7F8FA;
@@ -103,19 +104,36 @@
       outline-offset: 2px;
     }
 
+    /* Full-bleed photorealistic architectural studio backdrop from y = 0 */
+    .studio-backdrop {
+      position: fixed;
+      inset-block-start: 0;
+      inset-inline: 0;
+      block-size: min(740px, 92dvh);
+      z-index: -1;
+      pointer-events: none;
+      background-image:
+        linear-gradient(to bottom, rgba(247, 248, 250, 0.14) 0%, rgba(247, 248, 250, 0.36) 58%, #F7F8FA 100%),
+        linear-gradient(to right, rgba(247, 248, 250, 0.72) 0%, rgba(247, 248, 250, 0.28) 54%, rgba(247, 248, 250, 0.04) 100%),
+        url("./assets/hero-studio-bg.jpg");
+      background-size: cover;
+      background-position: right top;
+      background-repeat: no-repeat;
+    }
+
     /* Sticky single-line top navigation */
     .site-header {
       position: sticky;
       inset-block-start: 0;
       z-index: 40;
-      background-color: rgba(247, 248, 250, 0.92);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background-color: transparent;
       border-block-end: 1px solid transparent;
     }
 
     .site-header.is-scrolled {
-      background-color: rgba(255, 255, 255, 0.96);
+      background-color: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border-block-end-color: var(--border-hairline);
     }
 
@@ -2026,6 +2044,496 @@
       }
     }
 
+    /* Live Animated Sieve Visualizer & Quick Simulator */
+    .results-panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 14px;
+      margin-block-end: 16px;
+    }
+
+    .results-panel-head .panel-heading {
+      margin: 0;
+    }
+
+    .sieve-visualizer {
+      margin-block-end: 16px;
+      padding: 12px 14px;
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      display: grid;
+      gap: 6px;
+    }
+
+    .sieve-svg {
+      display: block;
+      inline-size: 100%;
+      block-size: auto;
+      max-block-size: 86px;
+    }
+
+    .sieve-caption {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: var(--text-meta);
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .savings-value-row {
+      position: relative;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .token-delta-float {
+      font-size: var(--text-meta);
+      font-weight: 600;
+      color: var(--code-green-ink);
+      opacity: 0;
+      pointer-events: none;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .token-delta-float[data-dir="down"] {
+      color: var(--prompt-amber);
+    }
+
+    /* Photorealistic Interactive Animated How-To & Help Studio */
+    .howto-stage {
+      position: relative;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: clip;
+      background-color: #EFEFED;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.88) 58%, rgba(255, 255, 255, 0.16) 82%, rgba(255, 255, 255, 0.02) 100%),
+        url("./assets/walkthrough-stage-bg.jpg");
+      background-size: cover;
+      background-position: right bottom;
+      padding: 26px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.55fr);
+      gap: 24px;
+      align-items: start;
+      min-inline-size: 0;
+    }
+
+    .howto-panel {
+      background-color: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 22px;
+      display: grid;
+      gap: 16px;
+      min-inline-size: 0;
+    }
+
+    .howto-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .howto-header h2 {
+      margin: 0;
+      font-size: var(--text-body);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .howto-header p {
+      margin: 4px 0 0;
+      font-size: var(--text-control);
+      color: var(--text-secondary);
+      max-inline-size: 56ch;
+    }
+
+    .howto-steps-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      border-block-end: 1px solid var(--border-hairline);
+      max-inline-size: 100%;
+      min-inline-size: 0;
+    }
+
+    .howto-step-tab {
+      appearance: none;
+      position: relative;
+      flex: none;
+      border: 0;
+      background: transparent;
+      font-family: var(--font-sans);
+      font-size: var(--text-meta);
+      font-weight: 500;
+      color: var(--text-secondary);
+      padding: 8px 12px 12px;
+      min-block-size: 38px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity var(--dur-fast) var(--ease-out);
+    }
+
+    .howto-step-tab:hover {
+      color: var(--text-primary);
+    }
+
+    .howto-step-tab[aria-selected="true"] {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .howto-step-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: 8px;
+      inset-block-end: 0;
+      border-block-end: 2px solid var(--accent);
+    }
+
+    .howto-demo-canvas {
+      padding: 16px;
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      display: grid;
+      gap: 12px;
+      min-block-size: 186px;
+      min-inline-size: 0;
+    }
+
+    .howto-demo-title {
+      margin: 0;
+      font-size: var(--text-control);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .howto-demo-desc {
+      margin: 0;
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+      max-inline-size: 62ch;
+    }
+
+    .demo-url-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: var(--text-meta);
+      color: var(--text-primary);
+      overflow-x: auto;
+    }
+
+    .demo-lanes {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .demo-lane {
+      padding: 10px 12px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-inline-start-width: 3px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-meta);
+      display: grid;
+      gap: 3px;
+    }
+
+    .demo-lane--code { border-inline-start-color: var(--code-green); }
+    .demo-lane--eval { border-inline-start-color: var(--prompt-amber); }
+    .demo-lane--prune { border-inline-start-color: var(--prune-red); }
+
+    .demo-mini-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: var(--text-meta);
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+
+    /* Interactive With/Without A/B Scrubber in How-To Step 3 */
+    .ab-scrubber-stage {
+      position: relative;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      min-block-size: 112px;
+      background-color: var(--bg-surface);
+    }
+
+    .ab-scrubber-layer {
+      padding: 12px 14px;
+      font-size: var(--text-meta);
+      line-height: 1.5;
+      display: grid;
+      gap: 4px;
+    }
+
+    .ab-scrubber-layer--after {
+      position: absolute;
+      inset: 0;
+      background-color: var(--code-tint);
+      clip-path: inset(0 0 0 50%);
+    }
+
+    .ab-scrubber-divider {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 50%;
+      inline-size: 2px;
+      background-color: var(--accent);
+      pointer-events: none;
+    }
+
+    .scrubber-control-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .scrubber-range {
+      flex: 1 1 auto;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .demo-bundle-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: var(--text-meta);
+    }
+
+    .demo-bundle-item {
+      padding: 8px 10px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+    }
+
+    .howto-faq {
+      border-block-start: 1px solid var(--border-hairline);
+      padding-block-start: 12px;
+      display: grid;
+      gap: 6px;
+    }
+
+    .howto-faq details {
+      border-block-end: 1px solid var(--border-hairline);
+      padding-block: 8px;
+    }
+
+    .howto-faq details:last-child {
+      border-block-end: 0;
+      padding-block-end: 0;
+    }
+
+    .howto-faq summary {
+      font-size: var(--text-meta);
+      font-weight: 600;
+      color: var(--text-primary);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .howto-faq summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .howto-faq summary::after {
+      content: "+";
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .howto-faq details[open] summary::after {
+      content: "-";
+      color: var(--accent);
+    }
+
+    .howto-faq p {
+      margin: 6px 0 2px;
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+      max-inline-size: 62ch;
+    }
+
+    /* Live Guided Spotlight Tour Coachmark */
+    .tour-active-target {
+      position: relative;
+      z-index: 45;
+      box-shadow: 0 0 0 3px var(--accent), 0 18px 44px rgba(10, 37, 64, 0.16);
+      border-radius: var(--radius-lg);
+    }
+
+    .tour-coachmark {
+      position: fixed;
+      inset-block-end: 24px;
+      inset-inline-start: 50%;
+      transform: translateX(-50%);
+      z-index: 70;
+      inline-size: min(480px, calc(100% - 32px));
+      background-color: var(--text-primary);
+      color: #FFFFFF;
+      border-radius: var(--radius-md);
+      box-shadow: 0 20px 54px rgba(10, 37, 64, 0.34);
+      padding: 18px 20px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .tour-coachmark[hidden] {
+      display: none;
+    }
+
+    .tour-coach-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: var(--text-meta);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tour-coach-title {
+      font-size: var(--text-control);
+      font-weight: 600;
+      color: #FFFFFF;
+    }
+
+    .tour-coach-step {
+      color: #CBD5E1;
+    }
+
+    .tour-coach-body {
+      margin: 0;
+      font-size: var(--text-meta);
+      color: #E2E8F0;
+      line-height: 1.5;
+    }
+
+    .tour-coach-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-block-start: 2px;
+    }
+
+    .tour-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background-color: transparent;
+      color: #FFFFFF;
+      font-family: var(--font-sans);
+      font-size: var(--text-meta);
+      font-weight: 500;
+      padding: 6px 12px;
+      min-block-size: 32px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+    }
+
+    .tour-btn:hover {
+      background-color: rgba(255, 255, 255, 0.12);
+    }
+
+    .tour-btn--primary {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .tour-btn--primary:hover {
+      background-color: var(--accent-hover);
+    }
+
+    @media (max-width: 960px) {
+      .howto-stage {
+        grid-template-columns: 1fr;
+        background-image:
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.88) 78%, rgba(255, 255, 255, 0.45) 100%),
+          url("./assets/walkthrough-stage-bg.jpg");
+      }
+
+      .demo-lanes {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .header-inner {
+        padding-inline: 14px;
+        gap: 8px;
+      }
+
+      .brand {
+        gap: 7px;
+        font-size: 1rem;
+      }
+
+      .header-nav {
+        gap: 6px;
+      }
+
+      .howto-stage {
+        padding: 14px;
+      }
+
+      .howto-panel {
+        padding: 16px;
+      }
+
+      .demo-bundle-list {
+        grid-template-columns: 1fr;
+      }
+
+      .nav-btn {
+        padding: 6px 9px;
+        font-size: var(--text-meta);
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -2036,6 +2544,7 @@
   </style>
 </head>
 <body>
+  <div class="studio-backdrop" aria-hidden="true"></div>
   <a href="#workbench" class="skip-link">Skip to workbench</a>
 
   <header class="site-header" id="site-header">
@@ -2049,6 +2558,7 @@
         <span>RuleSieve</span>
       </a>
       <nav class="header-nav" aria-label="Workspace settings">
+        <button type="button" class="nav-btn" id="open-howto-btn" aria-label="Interactive help and how-to guide">Help</button>
         <button type="button" class="nav-btn" id="open-keys-btn">API keys</button>
         <button type="button" class="nav-btn nav-btn-pro" id="open-pro-btn" data-unlocked="false">Unlock Pro</button>
       </nav>
@@ -2142,7 +2652,23 @@
 
     <section class="results-stage" id="results-stage" aria-label="Audit summary and sharing actions">
       <div class="surface-panel">
-        <h2 class="panel-heading">Where your rules belong</h2>
+        <div class="results-panel-head">
+          <h2 class="panel-heading">Where your rules belong</h2>
+          <div class="rule-toggle-track" role="radiogroup" aria-label="Simulate pruning presets">
+            <label class="rule-toggle-opt">
+              <input type="radio" name="sim-mode" value="default" checked>
+              <span>Classifier default</span>
+            </label>
+            <label class="rule-toggle-opt">
+              <input type="radio" name="sim-mode" value="aggressive">
+              <span>Aggressive prune</span>
+            </label>
+            <label class="rule-toggle-opt">
+              <input type="radio" name="sim-mode" value="prompt">
+              <span>Keep all</span>
+            </label>
+          </div>
+        </div>
 
         <div class="score-topline">
           <div class="score-figure-group">
@@ -2150,6 +2676,42 @@
             <span class="score-caption" id="score-caption">removable from prompts</span>
           </div>
           <span class="benchmark-text" id="benchmark-percentile">Your repo beats 0% of audited repos</span>
+        </div>
+
+        <div class="sieve-visualizer">
+          <svg class="sieve-svg" id="sieve-svg" viewBox="0 0 640 76" role="img" aria-label="Animated rule sieve flow diagram routing rules into code checks, evals, and deletions">
+            <rect x="4" y="22" width="112" height="32" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+            <text x="60" y="42" text-anchor="middle" fill="#0A2540" font-size="13" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Prompt file</text>
+
+            <rect x="208" y="10" width="20" height="56" rx="5" fill="#0A2540"/>
+            <line x1="214" y1="22" x2="222" y2="22" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
+            <line x1="214" y1="38" x2="222" y2="38" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
+            <line x1="214" y1="54" x2="222" y2="54" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
+
+            <path d="M116 38 L208 38" fill="none" stroke="#CBD5E1" stroke-width="2"/>
+            <path id="sieve-path-in" d="M116 38 L208 38" fill="none" stroke="#635BFF" stroke-width="2.5" stroke-linecap="round"/>
+
+            <path d="M228 24 C308 24, 344 14, 488 14" fill="none" stroke="#E3E8EE" stroke-width="2.5"/>
+            <path id="sieve-path-code" d="M228 24 C308 24, 344 14, 488 14" fill="none" stroke="#008A5E" stroke-width="3" stroke-linecap="round"/>
+
+            <path d="M228 38 C312 38, 354 38, 488 38" fill="none" stroke="#E3E8EE" stroke-width="2.5"/>
+            <path id="sieve-path-eval" d="M228 38 C312 38, 354 38, 488 38" fill="none" stroke="#B45309" stroke-width="3" stroke-linecap="round"/>
+
+            <path d="M228 52 C308 52, 344 62, 488 62" fill="none" stroke="#E3E8EE" stroke-width="2.5"/>
+            <path id="sieve-path-prune" d="M228 52 C308 52, 344 62, 488 62" fill="none" stroke="#BE123C" stroke-width="3" stroke-linecap="round"/>
+
+            <circle id="sieve-dot-code" cx="488" cy="14" r="4.5" fill="#008A5E"/>
+            <circle id="sieve-dot-eval" cx="488" cy="38" r="4.5" fill="#B45309"/>
+            <circle id="sieve-dot-prune" cx="488" cy="62" r="4.5" fill="#BE123C"/>
+
+            <text id="sieve-label-code" x="502" y="18" fill="#006E4B" font-size="13" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Code (0)</text>
+            <text id="sieve-label-eval" x="502" y="42" fill="#B45309" font-size="13" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Eval (0)</text>
+            <text id="sieve-label-prune" x="502" y="66" fill="#BE123C" font-size="13" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">Prune (0)</text>
+          </svg>
+          <div class="sieve-caption">
+            <span>Live deterministic routing</span>
+            <span id="sieve-flow-note">Switch simulator presets above or toggle any rule below</span>
+          </div>
         </div>
 
         <div class="ratio-track" role="img" id="ratio-bar-img" aria-label="Rule distribution across code enforcement, eval testing, and pruning">
@@ -2185,7 +2747,10 @@
         <div class="savings-summary">
           <div class="savings-item">
             <span class="savings-label">Tokens wasted per agent run</span>
-            <span class="savings-value" id="tokens-saved-run">0 tokens</span>
+            <div class="savings-value-row">
+              <span class="savings-value" id="tokens-saved-run">0 tokens</span>
+              <span class="token-delta-float" id="token-delta-float" aria-hidden="true"></span>
+            </div>
             <span class="savings-detail" id="tokens-saved-scale">0 tokens across 1,000 runs</span>
           </div>
           <div class="savings-item">
@@ -2265,7 +2830,43 @@
       </aside>
     </section>
 
-    <section class="audit-section" aria-label="Rule-by-rule audit results">
+    <section class="howto-stage" id="howto-stage" aria-label="Interactive how-to guide and help">
+      <div class="howto-panel">
+        <div class="howto-header">
+          <div>
+            <h2>How RuleSieve turns prompt rules into code</h2>
+            <p>Walk through all four workflows interactively, or launch a guided tour across the live workbench.</p>
+          </div>
+          <button type="button" class="inline-action-btn" id="start-tour-btn">Start guided tour</button>
+        </div>
+
+        <div class="howto-steps-tabs" role="tablist" aria-label="Interactive how-to steps" id="howto-tablist">
+          <button type="button" role="tab" class="howto-step-tab" data-howto-step="1" aria-selected="true">1. Load rules</button>
+          <button type="button" role="tab" class="howto-step-tab" data-howto-step="2" aria-selected="false">2. Prune live</button>
+          <button type="button" role="tab" class="howto-step-tab" data-howto-step="3" aria-selected="false">3. Scrub A/B diff</button>
+          <button type="button" role="tab" class="howto-step-tab" data-howto-step="4" aria-selected="false">4. Ship PR bundle</button>
+        </div>
+
+        <div class="howto-demo-canvas" id="howto-demo-canvas" aria-live="polite"></div>
+
+        <div class="howto-faq" aria-label="Quick help answers">
+          <details name="howto-faq">
+            <summary>How do deep-linked ?repo= audits work?</summary>
+            <p>Append ?repo=owner/repo or ?repo=owner/repo/blob/main/CLAUDE.md to any RuleSieve URL. The page automatically fetches the raw public file from GitHub and audits it locally in your browser.</p>
+          </details>
+          <details name="howto-faq">
+            <summary>Does my code or rule text leave my browser?</summary>
+            <p>No. Deterministic scanning, canvas PNG rendering, and JSZip generation run 100% client-side. Optional AI keys and anonymized pattern sharing are strictly opt-in and stored in localStorage.</p>
+          </details>
+          <details name="howto-faq">
+            <summary>Which free AI keys power live With/Without A/B evals?</summary>
+            <p>Open API keys in the top bar to add a free Google Gemini key (gemini-2.5-flash), a Groq key (llama-3.3-70b-versatile), or your own Cloudflare Workers AI endpoint. RuleSieve cascades automatically if one hits rate limits.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="audit-section" id="audit-section" aria-label="Rule-by-rule audit results">
       <div class="audit-header">
         <div class="audit-title-group">
           <h2>Rule-by-rule breakdown</h2>
@@ -2434,6 +3035,21 @@
       <button type="button" class="primary-cta" id="stripe-checkout-btn">Unlock Pro ($19)</button>
     </div>
   </dialog>
+
+  <aside class="tour-coachmark" id="tour-coachmark" hidden role="region" aria-label="Guided workbench tour">
+    <div class="tour-coach-head">
+      <span class="tour-coach-title" id="tour-coach-title">Step 1</span>
+      <span class="tour-coach-step" id="tour-coach-step">1 of 4</span>
+    </div>
+    <p class="tour-coach-body" id="tour-coach-body"></p>
+    <div class="tour-coach-actions">
+      <button type="button" class="tour-btn" id="tour-skip-btn">End tour</button>
+      <div class="dialog-foot-group">
+        <button type="button" class="tour-btn" id="tour-prev-btn">Back</button>
+        <button type="button" class="tour-btn tour-btn--primary" id="tour-next-btn">Next</button>
+      </div>
+    </div>
+  </aside>
 
   <div class="toast-region" aria-live="polite" aria-atomic="true">
     <div class="toast-pill" id="toast-pill"></div>
@@ -2717,8 +3333,32 @@
         registryTableBody: document.getElementById("registry-table-body"),
         registryPayloadPreview: document.getElementById("registry-payload-preview"),
 
+        openHowtoBtn: document.getElementById("open-howto-btn"),
         openKeysBtn: document.getElementById("open-keys-btn"),
         openProBtn: document.getElementById("open-pro-btn"),
+        simModeRadios: Array.from(document.querySelectorAll('input[name="sim-mode"]')),
+        sievePathIn: document.getElementById("sieve-path-in"),
+        sievePathCode: document.getElementById("sieve-path-code"),
+        sievePathEval: document.getElementById("sieve-path-eval"),
+        sievePathPrune: document.getElementById("sieve-path-prune"),
+        sieveDotCode: document.getElementById("sieve-dot-code"),
+        sieveDotEval: document.getElementById("sieve-dot-eval"),
+        sieveDotPrune: document.getElementById("sieve-dot-prune"),
+        sieveLabelCode: document.getElementById("sieve-label-code"),
+        sieveLabelEval: document.getElementById("sieve-label-eval"),
+        sieveLabelPrune: document.getElementById("sieve-label-prune"),
+        tokenDeltaFloat: document.getElementById("token-delta-float"),
+        howtoStage: document.getElementById("howto-stage"),
+        howtoTabs: Array.from(document.querySelectorAll("[data-howto-step]")),
+        howtoDemoCanvas: document.getElementById("howto-demo-canvas"),
+        startTourBtn: document.getElementById("start-tour-btn"),
+        tourCoachmark: document.getElementById("tour-coachmark"),
+        tourCoachTitle: document.getElementById("tour-coach-title"),
+        tourCoachStep: document.getElementById("tour-coach-step"),
+        tourCoachBody: document.getElementById("tour-coach-body"),
+        tourSkipBtn: document.getElementById("tour-skip-btn"),
+        tourPrevBtn: document.getElementById("tour-prev-btn"),
+        tourNextBtn: document.getElementById("tour-next-btn"),
         keysDialog: document.getElementById("keys-dialog"),
         keysForm: document.getElementById("keys-form"),
         keyGemini: document.getElementById("key-gemini"),
@@ -3720,11 +4360,84 @@
         renderSummary(audit, options);
       }
 
+      function animateSieveFlow(audit) {
+        if (!els.sieveLabelCode || !audit) return;
+        els.sieveLabelCode.textContent = `Code (${audit.codeCount})`;
+        els.sieveLabelEval.textContent = `Eval (${audit.evalCount})`;
+        els.sieveLabelPrune.textContent = `Prune (${audit.pruneCount})`;
+
+        const reduced = prefersReducedMotion();
+        const hasGsap = typeof window.gsap !== "undefined" && !reduced;
+        const paths = [
+          { el: els.sievePathIn, active: audit.totalRules > 0, delay: 0 },
+          { el: els.sievePathCode, active: audit.codeCount > 0, delay: 0.06 },
+          { el: els.sievePathEval, active: audit.evalCount > 0, delay: 0.1 },
+          { el: els.sievePathPrune, active: audit.pruneCount > 0, delay: 0.14 }
+        ];
+
+        for (const p of paths) {
+          if (!p.el || typeof p.el.getTotalLength !== "function") continue;
+          const len = p.el.getTotalLength();
+          if (!p.active) {
+            p.el.style.opacity = "0.18";
+            p.el.style.strokeDasharray = "none";
+            p.el.style.strokeDashoffset = "0";
+            continue;
+          }
+          p.el.style.opacity = "1";
+          if (hasGsap) {
+            window.gsap.fromTo(
+              p.el,
+              { strokeDasharray: len, strokeDashoffset: len },
+              { strokeDashoffset: 0, duration: 0.36, delay: p.delay, ease: "power2.out", overwrite: true }
+            );
+          } else {
+            p.el.style.strokeDasharray = "none";
+            p.el.style.strokeDashoffset = "0";
+          }
+        }
+
+        if (hasGsap) {
+          const dots = [els.sieveDotCode, els.sieveDotEval, els.sieveDotPrune].filter(Boolean);
+          window.gsap.fromTo(
+            dots,
+            { scale: 0.65, transformOrigin: "center center" },
+            { scale: 1, duration: 0.24, delay: 0.18, stagger: 0.04, ease: "power2.out" }
+          );
+        }
+      }
+
+      function showFloatingTokenDelta(delta) {
+        if (!els.tokenDeltaFloat || !delta) return;
+        const sign = delta > 0 ? `+${delta.toLocaleString()} saved` : `${delta.toLocaleString()} tokens`;
+        els.tokenDeltaFloat.textContent = sign;
+        els.tokenDeltaFloat.setAttribute("data-dir", delta > 0 ? "up" : "down");
+
+        if (typeof window.gsap !== "undefined" && !prefersReducedMotion()) {
+          window.gsap.killTweensOf(els.tokenDeltaFloat);
+          window.gsap.fromTo(
+            els.tokenDeltaFloat,
+            { opacity: 1, y: 2 },
+            { opacity: 0, y: -14, duration: 0.85, ease: "power2.out" }
+          );
+        } else {
+          els.tokenDeltaFloat.style.opacity = "1";
+          window.setTimeout(() => { els.tokenDeltaFloat.style.opacity = "0"; }, 900);
+        }
+      }
+
       function renderSummary(audit, options) {
         const opts = options || {};
         const reduced = prefersReducedMotion();
         const hasGsap = typeof window.gsap !== "undefined" && !reduced;
         const duration = opts.isDirectManipulation ? 0.22 : 0.36;
+        const prevTokens = Math.round(state.animatedMetrics.tokens);
+        const tokenDiff = audit.tokensSavedPerRun - prevTokens;
+
+        if (opts.isDirectManipulation && tokenDiff !== 0) {
+          showFloatingTokenDelta(tokenDiff);
+        }
+        animateSieveFlow(audit);
 
         els.scoreCaption.textContent = audit.totalRules > 0
           ? `${audit.codeCount + audit.pruneCount} of ${audit.totalRules} rules removable from prompts`
@@ -5425,11 +6138,353 @@
       }
 
       /* ------------------------------------------------------------------
+         Quick Pruning Simulator Presets (Direct Manipulation)
+         ------------------------------------------------------------------ */
+      els.simModeRadios.forEach((radio) => {
+        radio.addEventListener("change", () => {
+          if (!state.lastAudit) return;
+          const mode = radio.value;
+          for (const rule of state.lastAudit.rules) {
+            if (mode === "default" && rule.originalVerdict) {
+              rule.verdict = rule.originalVerdict;
+            } else if (mode === "aggressive") {
+              rule.verdict = rule.originalVerdict === "code" ? "code" : "prune";
+            } else if (mode === "prompt") {
+              rule.verdict = "eval";
+            }
+            ensureRuleVerdictArtifacts(rule, rule.verdict);
+          }
+          recomputeAuditMetrics(state.lastAudit, { isDirectManipulation: true });
+          renderRuleList(state.lastAudit, { skipRowStagger: true });
+        });
+      });
+
+      /* ------------------------------------------------------------------
+         Interactive 4-Step Animated How-To Studio
+         ------------------------------------------------------------------ */
+      let howtoStep2State = "code";
+      let howtoScrubberPos = 56;
+
+      function renderHowtoStep(stepNum) {
+        const step = Number(stepNum) || 1;
+        els.howtoTabs.forEach((tab) => {
+          const active = Number(tab.getAttribute("data-howto-step")) === step;
+          tab.setAttribute("aria-selected", active ? "true" : "false");
+          tab.tabIndex = active ? 0 : -1;
+        });
+
+        const canvas = els.howtoDemoCanvas;
+        if (!canvas) return;
+        const hasGsap = typeof window.gsap !== "undefined" && !prefersReducedMotion();
+
+        if (step === 1) {
+          canvas.innerHTML = `
+            <div class="howto-header">
+              <div>
+                <h3 class="howto-demo-title">Paste, drop, or deep-link any public GitHub rule file</h3>
+                <p class="howto-demo-desc">RuleSieve parses AGENTS.md, CLAUDE.md, .cursor/rules, or SKILL.md locally in milliseconds with zero API keys.</p>
+              </div>
+              <button type="button" class="inline-action-btn" id="howto-replay-1">Replay routing</button>
+            </div>
+            <div class="demo-url-bar">
+              <span id="howto-typed-url">rule-sieve.pages.dev/?repo=vercel/next.js/blob/canary/AGENTS.md</span>
+            </div>
+            <div class="demo-lanes">
+              <div class="demo-lane demo-lane--code">
+                <strong style="color: var(--code-green-ink);">Enforce in code</strong>
+                <span>Import boundaries, banned APIs, type rules -> ESLint / Biome / ripgrep</span>
+              </div>
+              <div class="demo-lane demo-lane--eval">
+                <strong style="color: var(--prompt-amber);">Test with eval</strong>
+                <span>Architectural tradeoffs -> With/Without A/B prompt rubric</span>
+              </div>
+              <div class="demo-lane demo-lane--prune">
+                <strong style="color: var(--prune-red);">Ready to delete</strong>
+                <span>Duplicates and generic fluff -> instant token savings</span>
+              </div>
+            </div>
+          `;
+
+          const replay = () => {
+            if (!hasGsap) return;
+            window.gsap.fromTo(
+              canvas.querySelectorAll(".demo-lane"),
+              { opacity: 0, y: 10 },
+              { opacity: 1, y: 0, duration: 0.24, stagger: 0.08, ease: "power2.out", clearProps: "transform" }
+            );
+          };
+          replay();
+          const btn = document.getElementById("howto-replay-1");
+          if (btn) btn.addEventListener("click", replay);
+          return;
+        }
+
+        if (step === 2) {
+          const isCode = howtoStep2State === "code";
+          const isEval = howtoStep2State === "eval";
+          const isPrune = howtoStep2State === "prune";
+          const savedPct = isEval ? 0 : 100;
+          const savedTokens = isEval ? 0 : 18;
+          const badgeMsg = isCode ? "1/1 in code" : isPrune ? "0/1 in code (pruned)" : "0/1 in code";
+
+          canvas.innerHTML = `
+            <div class="howto-header">
+              <div>
+                <h3 class="howto-demo-title">Try flipping this sample rule right here</h3>
+                <p class="howto-demo-desc">Watch the ratio bar, token savings, and badge status respond live with GSAP 3 GPU transforms.</p>
+              </div>
+              <div class="rule-toggle-track" role="radiogroup" aria-label="Interactive sample rule toggle">
+                <label class="rule-toggle-opt">
+                  <input type="radio" name="howto-mini-toggle" value="code"${isCode ? " checked" : ""}>
+                  <span>Enforce in code</span>
+                </label>
+                <label class="rule-toggle-opt">
+                  <input type="radio" name="howto-mini-toggle" value="eval"${isEval ? " checked" : ""}>
+                  <span>Keep in prompt</span>
+                </label>
+                <label class="rule-toggle-opt">
+                  <input type="radio" name="howto-mini-toggle" value="prune"${isPrune ? " checked" : ""}>
+                  <span>Delete</span>
+                </label>
+              </div>
+            </div>
+            <div class="demo-url-bar">
+              <span>- Never leave console.log statements in production services.</span>
+            </div>
+            <div class="ratio-track" aria-hidden="true" style="margin-block-end: 2px;">
+              <div class="ratio-segment ratio-segment--code" id="howto-mini-code"></div>
+              <div class="ratio-segment ratio-segment--eval" id="howto-mini-eval"></div>
+              <div class="ratio-segment ratio-segment--prune" id="howto-mini-prune"></div>
+            </div>
+            <div class="demo-mini-metrics">
+              <span>Prompt reduction: <strong id="howto-mini-pct">${savedPct}%</strong></span>
+              <span>Saved: <strong id="howto-mini-tok">${savedTokens} tokens/run</strong></span>
+              <span>Live badge: <strong id="howto-mini-badge">${badgeMsg}</strong></span>
+            </div>
+          `;
+
+          const cBar = document.getElementById("howto-mini-code");
+          const eBar = document.getElementById("howto-mini-eval");
+          const pBar = document.getElementById("howto-mini-prune");
+          const cS = isCode ? 1 : 0;
+          const eS = isEval ? 1 : 0;
+          const pS = isPrune ? 1 : 0;
+
+          if (hasGsap) {
+            window.gsap.to(cBar, { scaleX: cS, duration: 0.22, ease: "power2.out" });
+            window.gsap.to(eBar, { scaleX: eS, duration: 0.22, ease: "power2.out" });
+            window.gsap.to(pBar, { scaleX: pS, duration: 0.22, ease: "power2.out" });
+          } else {
+            cBar.style.transform = `scaleX(${cS})`;
+            eBar.style.transform = `scaleX(${eS})`;
+            pBar.style.transform = `scaleX(${pS})`;
+          }
+
+          canvas.querySelectorAll('input[name="howto-mini-toggle"]').forEach((r) => {
+            r.addEventListener("change", () => {
+              howtoStep2State = r.value;
+              renderHowtoStep(2);
+            });
+          });
+          return;
+        }
+
+        if (step === 3) {
+          canvas.innerHTML = `
+            <h3 class="howto-demo-title">Scrub between Without-Rule baseline and With-Rule candidate</h3>
+            <p class="howto-demo-desc">Drag the slider to compare agent responses side-by-side before deciding whether a judgment rule earns its context tokens.</p>
+            <div class="ab-scrubber-stage">
+              <div class="ab-scrubber-layer">
+                <strong style="color: var(--text-secondary);">Without rule (Baseline: 48/100)</strong>
+                <span>POST /v1/charges submits directly to Stripe without Idempotency-Key handling, risking duplicate charges on retries.</span>
+              </div>
+              <div class="ab-scrubber-layer ab-scrubber-layer--after" id="howto-ab-after">
+                <strong style="color: var(--code-green-ink);">With rule (Candidate: 94/100, +4.6 delta)</strong>
+                <span>POST /v1/charges enforces an Idempotency-Key header, caches receipts for 24 hours, and documents safe retry semantics.</span>
+              </div>
+              <div class="ab-scrubber-divider" id="howto-ab-divider" aria-hidden="true"></div>
+            </div>
+            <label class="scrubber-control-row" for="howto-scrubber-range">
+              <span>Baseline</span>
+              <input id="howto-scrubber-range" class="scrubber-range" type="range" min="0" max="100" value="${howtoScrubberPos}" aria-label="Compare baseline vs rule-guided output">
+              <span>With rule</span>
+            </label>
+          `;
+
+          const afterEl = document.getElementById("howto-ab-after");
+          const divEl = document.getElementById("howto-ab-divider");
+          const rangeEl = document.getElementById("howto-scrubber-range");
+
+          const applyScrub = (val) => {
+            howtoScrubberPos = val;
+            const leftInset = 100 - val;
+            afterEl.style.clipPath = `inset(0 0 0 ${leftInset}%)`;
+            divEl.style.insetInlineStart = `${leftInset}%`;
+          };
+          applyScrub(howtoScrubberPos);
+
+          rangeEl.addEventListener("input", () => applyScrub(Number(rangeEl.value)));
+          return;
+        }
+
+        canvas.innerHTML = `
+          <div class="howto-header">
+            <div>
+              <h3 class="howto-demo-title">Ship your cleaned PR bundle and README badge in one click</h3>
+              <p class="howto-demo-desc">Export deterministic lint configs, unified git patch, Parallax eval spec, and a shareable 1200x630 score card.</p>
+            </div>
+            <button type="button" class="inline-action-btn" id="howto-launch-tour-inline">Launch live tour</button>
+          </div>
+          <ul class="demo-bundle-list">
+            <li class="demo-bundle-item">AGENTS.cleaned.md</li>
+            <li class="demo-bundle-item">eslint.rulesieve.config.mjs</li>
+            <li class="demo-bundle-item">biome.rulesieve.json</li>
+            <li class="demo-bundle-item">ci-rulesieve-checks.sh</li>
+            <li class="demo-bundle-item">rulesieve.patch</li>
+            <li class="demo-bundle-item">parallax-eval.json</li>
+          </ul>
+        `;
+
+        if (hasGsap) {
+          window.gsap.fromTo(
+            canvas.querySelectorAll(".demo-bundle-item"),
+            { opacity: 0, y: 6 },
+            { opacity: 1, y: 0, duration: 0.2, stagger: 0.04, ease: "power2.out", clearProps: "transform" }
+          );
+        }
+        const inlineTour = document.getElementById("howto-launch-tour-inline");
+        if (inlineTour) inlineTour.addEventListener("click", () => startSpotlightTour());
+      }
+
+      els.howtoTabs.forEach((tab, idx) => {
+        tab.tabIndex = idx === 0 ? 0 : -1;
+        tab.addEventListener("click", () => renderHowtoStep(tab.getAttribute("data-howto-step")));
+        tab.addEventListener("keydown", (e) => {
+          let nextIdx = null;
+          if (e.key === "ArrowRight") nextIdx = (idx + 1) % els.howtoTabs.length;
+          if (e.key === "ArrowLeft") nextIdx = (idx - 1 + els.howtoTabs.length) % els.howtoTabs.length;
+          if (nextIdx !== null) {
+            e.preventDefault();
+            els.howtoTabs[nextIdx].focus();
+            renderHowtoStep(els.howtoTabs[nextIdx].getAttribute("data-howto-step"));
+          }
+        });
+      });
+
+      if (els.openHowtoBtn && els.howtoStage) {
+        els.openHowtoBtn.addEventListener("click", () => {
+          els.howtoStage.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+          renderHowtoStep(2);
+        });
+      }
+
+      /* ------------------------------------------------------------------
+         4-Stop Live Guided Spotlight Tour
+         ------------------------------------------------------------------ */
+      const TOUR_STOPS = [
+        {
+          targetId: "workbench-card",
+          title: "1. Load any agent rule file",
+          body: "Paste AGENTS.md or CLAUDE.md, drop a local file, pick a sample preset, or enter any public GitHub repo URL."
+        },
+        {
+          targetId: "results-stage",
+          title: "2. Simulate pruning and watch metrics tween live",
+          body: "Test Aggressive prune or Keep all presets, inspect the animated sieve flow, copy a live README badge, or download the 1200x630 PNG score card."
+        },
+        {
+          targetId: "audit-section",
+          title: "3. Toggle individual rules and run A/B evals",
+          body: "Flip any rule between Enforce in code, Keep in prompt, or Delete to update your ratio bar, tokens saved, and PR patch in real time."
+        },
+        {
+          targetId: "registry-strip",
+          title: "4. Track history and benchmark against audited repos",
+          body: "Review your enforcement sparkline over time and optionally contribute anonymized patterns with zero raw code stored."
+        }
+      ];
+
+      let activeTourIndex = -1;
+      let highlightedEl = null;
+
+      function clearTourHighlight() {
+        if (highlightedEl) {
+          highlightedEl.classList.remove("tour-active-target");
+          highlightedEl = null;
+        }
+      }
+
+      function closeSpotlightTour() {
+        clearTourHighlight();
+        activeTourIndex = -1;
+        if (els.tourCoachmark) els.tourCoachmark.hidden = true;
+      }
+
+      function showTourStep(idx) {
+        if (idx < 0 || idx >= TOUR_STOPS.length) {
+          closeSpotlightTour();
+          return;
+        }
+        clearTourHighlight();
+        activeTourIndex = idx;
+        const stop = TOUR_STOPS[idx];
+        const target = document.getElementById(stop.targetId) || document.querySelector(".registry-strip");
+        if (target) {
+          target.classList.add("tour-active-target");
+          highlightedEl = target;
+          target.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+        }
+
+        els.tourCoachTitle.textContent = stop.title;
+        els.tourCoachStep.textContent = `${idx + 1} of ${TOUR_STOPS.length}`;
+        els.tourCoachBody.textContent = stop.body;
+        els.tourPrevBtn.disabled = idx === 0;
+        els.tourNextBtn.textContent = idx === TOUR_STOPS.length - 1 ? "Finish" : "Next";
+        els.tourCoachmark.hidden = false;
+
+        if (typeof window.gsap !== "undefined" && !prefersReducedMotion()) {
+          window.gsap.fromTo(
+            els.tourCoachmark,
+            { opacity: 0, y: 12 },
+            { opacity: 1, y: 0, duration: 0.22, ease: "power2.out" }
+          );
+        }
+      }
+
+      function startSpotlightTour() {
+        showTourStep(0);
+      }
+
+      if (els.startTourBtn) {
+        els.startTourBtn.addEventListener("click", startSpotlightTour);
+      }
+      if (els.tourSkipBtn) {
+        els.tourSkipBtn.addEventListener("click", closeSpotlightTour);
+      }
+      if (els.tourPrevBtn) {
+        els.tourPrevBtn.addEventListener("click", () => showTourStep(activeTourIndex - 1));
+      }
+      if (els.tourNextBtn) {
+        els.tourNextBtn.addEventListener("click", () => {
+          if (activeTourIndex >= TOUR_STOPS.length - 1) {
+            closeSpotlightTour();
+          } else {
+            showTourStep(activeTourIndex + 1);
+          }
+        });
+      }
+      window.addEventListener("keydown", (e) => {
+        if (activeTourIndex < 0) return;
+        if (e.key === "Escape") closeSpotlightTour();
+      });
+
+      /* ------------------------------------------------------------------
          Boot sequence
          ------------------------------------------------------------------ */
       function init() {
         checkProUnlockParams();
         syncByokUi();
+        renderHowtoStep(1);
 
         const params = new URLSearchParams(window.location.search);
         const repoParam = params.get("repo");
@@ -5442,6 +6497,14 @@
         } else {
           els.editor.value = SAMPLE_PRESETS.nextjs.content;
           runAudit(false);
+        }
+
+        if (typeof window.gsap !== "undefined" && !prefersReducedMotion()) {
+          window.gsap.fromTo(
+            [".workspace-intro", "#workbench-card"],
+            { opacity: 0, y: 10 },
+            { opacity: 1, y: 0, duration: 0.28, stagger: 0.06, ease: "power2.out", clearProps: "transform" }
+          );
         }
       }
 
