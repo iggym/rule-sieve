@@ -19,4 +19,4 @@
 ## Phase 4: Full-Dimension `gemini-frontend-design` Critique & Deploy
 - [x] Audit `index.html` in the browser tool at `1440px` and `390px` across all 5 `gemini-frontend-design` dimensions (hierarchy, typography/copy hygiene, layout, accessibility/focus, state completeness) + `prefers-reduced-motion`.
 - [x] Verify live rule-toggle tweening, `?repo=` auto-audit, PNG score card download, `?unlocked=true&session_id=test` unlock, and JSZip export.
-- [ ] Deploy to Cloudflare Pages (`rule-sieve.pages.dev`).
+- [x] Deploy to Cloudflare Pages (`rule-sieve.pages.dev`).
