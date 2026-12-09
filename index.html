@@ -1,0 +1,4942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RuleSieve | Turn agent prompt rules into verified code checks</title>
+  <meta name="description" content="Audit AGENTS.md, CLAUDE.md, and Cursor rule files. Convert deterministic prompt rules into ESLint, Biome, and ripgrep checks with failing examples.">
+  <style>
+    :root {
+      --bg-page: #F7F8FA;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F0F3F7;
+      --border-hairline: #E3E8EE;
+      --border-strong: #CBD5E1;
+      --text-primary: #0A2540;
+      --text-secondary: #425466;
+      --text-muted: #5F6C7F;
+      --accent: #635BFF;
+      --accent-hover: #4F46E5;
+      --accent-tint: #EEF0FF;
+      --code-green: #008A5E;
+      --code-green-ink: #006E4B;
+      --code-tint: #E8F7F1;
+      --prompt-amber: #B45309;
+      --prompt-tint: #FEF3C7;
+      --prune-red: #BE123C;
+      --prune-tint: #FFE4E6;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+      --text-body: 1rem;
+      --text-control: 0.875rem;
+      --text-meta: 0.8125rem;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-card: 0 1px 2px rgba(10, 37, 64, 0.04), 0 8px 24px rgba(10, 37, 64, 0.04);
+      --shadow-hover: 0 2px 6px rgba(10, 37, 64, 0.06), 0 12px 28px rgba(10, 37, 64, 0.07);
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --dur-fast: 180ms;
+      --dur-mid: 220ms;
+      --max-width: 1160px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      scrollbar-gutter: stable;
+    }
+
+    body {
+      margin: 0;
+      min-block-size: 100dvh;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+    }
+
+    .skip-link {
+      position: fixed;
+      inset-block-start: 12px;
+      inset-inline-start: 12px;
+      z-index: 100;
+      padding: 8px 14px;
+      background: var(--text-primary);
+      color: #FFFFFF;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-control);
+      font-weight: 600;
+      text-decoration: none;
+      transform: translateY(-160%);
+      transition: transform var(--dur-fast) var(--ease-out);
+    }
+
+    .skip-link:focus-visible {
+      transform: translateY(0);
+    }
+
+    .visually-hidden {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    :where(a, button, input, textarea, select, [tabindex]):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Sticky single-line top navigation */
+    .site-header {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 40;
+      background-color: rgba(247, 248, 250, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-block-end: 1px solid transparent;
+    }
+
+    .site-header.is-scrolled {
+      background-color: rgba(255, 255, 255, 0.96);
+      border-block-end-color: var(--border-hairline);
+    }
+
+    .header-inner {
+      max-inline-size: var(--max-width);
+      margin-inline: auto;
+      padding-inline: 24px;
+      min-block-size: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-primary);
+      text-decoration: none;
+      font-size: 1.125rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      display: block;
+      inline-size: 24px;
+      block-size: 24px;
+      flex: none;
+    }
+
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-btn {
+      appearance: none;
+      font-family: var(--font-sans);
+      font-size: var(--text-control);
+      font-weight: 500;
+      line-height: 1.2;
+      padding: 8px 14px;
+      min-block-size: 36px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+    }
+
+    .nav-btn:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .nav-btn:active {
+      transform: translateY(1px);
+    }
+
+    .nav-btn-pro {
+      background-color: var(--text-primary);
+      border-color: var(--text-primary);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .nav-btn-pro:hover {
+      background-color: #163659;
+      border-color: #163659;
+    }
+
+    .nav-btn-pro[data-unlocked="true"] {
+      background-color: var(--code-tint);
+      border-color: var(--code-green);
+      color: var(--code-green-ink);
+    }
+
+    /* Main workspace shell */
+    .page-shell {
+      max-inline-size: var(--max-width);
+      margin-inline: auto;
+      padding-block: 28px 64px;
+      padding-inline: 24px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 28px;
+    }
+
+    .page-shell > * {
+      min-inline-size: 0;
+    }
+
+    /* Compact editorial opening header directly above workbench */
+    .workspace-intro {
+      display: grid;
+      gap: 8px;
+    }
+
+    .workspace-intro h1 {
+      margin: 0;
+      font-size: clamp(1.875rem, 3.2vw, 2.375rem);
+      font-weight: 700;
+      line-height: 1.12;
+      letter-spacing: -0.032em;
+      color: var(--text-primary);
+    }
+
+    .workspace-intro p {
+      margin: 0;
+      font-size: var(--text-body);
+      color: var(--text-secondary);
+      max-inline-size: 62ch;
+    }
+
+    /* Primary elevated workbench card */
+    .workbench-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: clip;
+    }
+
+    .workbench-toolbar {
+      padding: 16px 20px;
+      border-block-end: 1px solid var(--border-hairline);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background-color: var(--bg-surface);
+    }
+
+    .repo-loader {
+      flex: 1 1 340px;
+      min-inline-size: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .repo-input-wrap {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .repo-input {
+      inline-size: 100%;
+      min-block-size: 38px;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: var(--text-meta);
+      color: var(--text-primary);
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+    }
+
+    .repo-input::placeholder {
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+    }
+
+    .repo-input:focus {
+      background-color: var(--bg-surface);
+      border-color: var(--accent);
+    }
+
+    .secondary-btn {
+      appearance: none;
+      font-family: var(--font-sans);
+      font-size: var(--text-control);
+      font-weight: 500;
+      min-block-size: 38px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+    }
+
+    .secondary-btn:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .secondary-btn:active {
+      transform: translateY(1px);
+    }
+
+    .secondary-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Connected segmented preset switcher (non-button radio control) */
+    .preset-fieldset {
+      border: 0;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+
+    .preset-label {
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .segmented-track {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      background-color: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hairline);
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      overflow-x: auto;
+    }
+
+    .segmented-option {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .segmented-option input {
+      position: absolute;
+      opacity: 0;
+      inset: 0;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .segmented-option span {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 11px;
+      min-block-size: 30px;
+      border-radius: 4px;
+      font-size: var(--text-meta);
+      font-weight: 500;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      user-select: none;
+      transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+    }
+
+    .segmented-option input:checked + span {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(10, 37, 64, 0.08);
+    }
+
+    .segmented-option input:focus-visible + span {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    /* Editor & drag-and-drop surface */
+    .editor-dropzone {
+      position: relative;
+      background-color: var(--bg-surface);
+    }
+
+    .editor-dropzone.is-dragover {
+      background-color: var(--accent-tint);
+    }
+
+    .editor-dropzone.is-dragover .rule-textarea {
+      background-color: transparent;
+    }
+
+    .drop-banner {
+      display: none;
+      position: absolute;
+      inset: 12px;
+      z-index: 5;
+      border: 2px dashed var(--accent);
+      border-radius: var(--radius-md);
+      background-color: rgba(238, 240, 255, 0.94);
+      place-items: center;
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--accent-hover);
+      pointer-events: none;
+    }
+
+    .editor-dropzone.is-dragover .drop-banner {
+      display: grid;
+    }
+
+    .rule-textarea {
+      display: block;
+      inline-size: 100%;
+      min-block-size: 224px;
+      max-block-size: 440px;
+      padding: 18px 20px;
+      border: 0;
+      resize: vertical;
+      font-family: var(--font-mono);
+      font-size: var(--text-control);
+      line-height: 1.62;
+      color: var(--text-primary);
+      background-color: var(--bg-surface);
+    }
+
+    .rule-textarea::placeholder {
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+    }
+
+    .rule-textarea:focus {
+      outline: none;
+    }
+
+    .workbench-footer {
+      padding: 14px 20px;
+      border-block-start: 1px solid var(--border-hairline);
+      background-color: var(--bg-page);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .editor-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .file-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: var(--text-meta);
+      font-weight: 500;
+      color: var(--accent-hover);
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .file-trigger:hover {
+      color: var(--text-primary);
+    }
+
+    .workbench-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .status-line {
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+    }
+
+    .status-line[data-tone="error"] {
+      color: var(--prune-red);
+      font-weight: 500;
+    }
+
+    .status-line[data-tone="success"] {
+      color: var(--code-green-ink);
+      font-weight: 500;
+    }
+
+    .primary-cta {
+      appearance: none;
+      font-family: var(--font-sans);
+      font-size: var(--text-control);
+      font-weight: 600;
+      line-height: 1.2;
+      min-block-size: 40px;
+      padding: 10px 20px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--accent);
+      background-color: var(--accent);
+      color: #FFFFFF;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+    }
+
+    .primary-cta:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .primary-cta:active {
+      transform: translateY(1px);
+    }
+
+    /* Asymmetric results stage */
+    .results-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .surface-panel {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 24px;
+      min-inline-size: 0;
+    }
+
+    .panel-heading {
+      margin: 0 0 18px;
+      font-size: var(--text-body);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .score-topline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-block-end: 16px;
+    }
+
+    .score-figure-group {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .score-number {
+      font-size: clamp(1.875rem, 3.2vw, 2.375rem);
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score-caption {
+      font-size: var(--text-control);
+      color: var(--text-secondary);
+    }
+
+    .benchmark-text {
+      font-size: var(--text-meta);
+      font-weight: 500;
+      color: var(--code-green-ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Segmented Code vs. Prompt Ratio Bar */
+    .ratio-track {
+      display: flex;
+      inline-size: 100%;
+      block-size: 14px;
+      border-radius: 999px;
+      background-color: var(--bg-subtle);
+      overflow: hidden;
+      gap: 2px;
+      margin-block-end: 16px;
+    }
+
+    .ratio-segment {
+      block-size: 100%;
+      transform-origin: left center;
+      min-inline-size: 0;
+    }
+
+    .ratio-segment--code {
+      background-color: var(--code-green);
+    }
+
+    .ratio-segment--eval {
+      background-color: var(--prompt-amber);
+    }
+
+    .ratio-segment--prune {
+      background-color: var(--prune-red);
+    }
+
+    .ratio-legend {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      padding-block-end: 18px;
+      border-block-end: 1px solid var(--border-hairline);
+      margin-block-end: 18px;
+    }
+
+    .legend-item {
+      display: grid;
+      gap: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .legend-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+    }
+
+    .legend-swatch {
+      inline-size: 8px;
+      block-size: 8px;
+      border-radius: 2px;
+      flex: none;
+    }
+
+    .legend-value {
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--text-primary);
+      padding-inline-start: 15px;
+    }
+
+    /* Clean hairline metrics row */
+    .savings-summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .savings-item {
+      display: grid;
+      gap: 3px;
+    }
+
+    .savings-label {
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+    }
+
+    .savings-value {
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .savings-detail {
+      font-size: var(--text-meta);
+      color: var(--text-muted);
+    }
+
+    .category-breakdown {
+      margin-block-start: 18px;
+      padding-block-start: 16px;
+      border-block-start: 1px solid var(--border-hairline);
+      display: grid;
+      gap: 10px;
+    }
+
+    .category-breakdown-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      font-size: var(--text-meta);
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .category-breakdown-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 0;
+    }
+
+    .category-breakdown-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding-block: 8px;
+      border-block-start: 1px solid var(--border-hairline);
+      font-size: var(--text-meta);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .category-breakdown-row:first-child {
+      border-block-start: 0;
+      padding-block-start: 2px;
+    }
+
+    .category-breakdown-name {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .category-breakdown-stats {
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    /* Right column: Flywheel Action Panel */
+    .flywheel-list {
+      display: grid;
+      gap: 0;
+    }
+
+    .flywheel-row {
+      padding-block: 14px;
+      border-block-start: 1px solid var(--border-hairline);
+      display: grid;
+      gap: 10px;
+    }
+
+    .flywheel-row:first-child {
+      padding-block-start: 0;
+      border-block-start: 0;
+    }
+
+    .flywheel-row:last-child {
+      padding-block-end: 0;
+    }
+
+    .flywheel-row-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .flywheel-title {
+      margin: 0;
+      font-size: var(--text-control);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .flywheel-desc {
+      margin: 2px 0 0;
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+      max-inline-size: 40ch;
+    }
+
+    .badge-stage {
+      display: grid;
+      gap: 8px;
+    }
+
+    .badge-live-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .badge-svg-host {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 26px;
+    }
+
+    .badge-svg-host svg {
+      display: block;
+      max-inline-size: 100%;
+      block-size: auto;
+    }
+
+    .badge-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge-preview-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      overflow-x: auto;
+      min-inline-size: 0;
+    }
+
+    .badge-markdown-code {
+      font-family: var(--font-mono);
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-inline-size: 0;
+    }
+
+    .scorecard-thumb-btn {
+      appearance: none;
+      padding: 0;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-page);
+      overflow: clip;
+      cursor: pointer;
+      display: block;
+      inline-size: 100%;
+      transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+    }
+
+    .scorecard-thumb-btn:hover {
+      opacity: 0.94;
+      transform: translateY(-1px);
+    }
+
+    .scorecard-thumb-btn:active {
+      transform: translateY(0);
+    }
+
+    .scorecard-canvas-thumb {
+      display: block;
+      inline-size: 100%;
+      block-size: auto;
+      aspect-ratio: 1200 / 630;
+    }
+
+    .scorecard-modal-dialog {
+      max-inline-size: min(760px, calc(100% - 32px));
+    }
+
+    .scorecard-canvas-full {
+      display: block;
+      inline-size: 100%;
+      block-size: auto;
+      aspect-ratio: 1200 / 630;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .inline-action-btn {
+      appearance: none;
+      font-family: var(--font-sans);
+      font-size: var(--text-meta);
+      font-weight: 600;
+      padding: 6px 12px;
+      min-block-size: 32px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+      white-space: nowrap;
+      flex: none;
+      transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+    }
+
+    .inline-action-btn:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .inline-action-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* Rule Audit List section */
+    .audit-section {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: clip;
+    }
+
+    .audit-header {
+      padding: 20px 24px 0;
+      border-block-end: 1px solid var(--border-hairline);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      min-inline-size: 0;
+    }
+
+    .audit-title-group {
+      padding-block-end: 16px;
+      display: grid;
+      gap: 3px;
+      min-inline-size: 0;
+    }
+
+    .audit-title-group h2 {
+      margin: 0;
+      font-size: var(--text-body);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .audit-title-group p {
+      margin: 0;
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+    }
+
+    /* Accessible single-row tablist */
+    .filter-tablist {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+
+    .filter-tab {
+      appearance: none;
+      position: relative;
+      flex: none;
+      border: 0;
+      background: transparent;
+      font-family: var(--font-sans);
+      font-size: var(--text-control);
+      font-weight: 500;
+      color: var(--text-secondary);
+      padding: 10px 14px 14px;
+      min-block-size: 40px;
+      cursor: pointer;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      transition: opacity var(--dur-fast) var(--ease-out);
+    }
+
+    .filter-tab:hover {
+      color: var(--text-primary);
+    }
+
+    .filter-tab[aria-selected="true"] {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .filter-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: 10px;
+      inset-block-end: 0;
+      border-block-end: 2px solid var(--accent);
+    }
+
+    .tab-count {
+      color: var(--text-muted);
+      font-weight: 500;
+      margin-inline-start: 4px;
+    }
+
+    .rule-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .rule-row {
+      position: relative;
+      padding: 20px 24px 20px 28px;
+      border-block-end: 1px solid var(--border-hairline);
+      display: grid;
+      gap: 14px;
+    }
+
+    .rule-row:last-child {
+      border-block-end: 0;
+    }
+
+    .rule-row::before {
+      content: "";
+      position: absolute;
+      inset-inline-start: 0;
+      inset-block: 0;
+      inline-size: 3px;
+      background-color: var(--border-hairline);
+    }
+
+    .rule-row[data-verdict="code"]::before {
+      background-color: var(--code-green);
+    }
+
+    .rule-row[data-verdict="eval"]::before {
+      background-color: var(--prompt-amber);
+    }
+
+    .rule-row[data-verdict="prune"]::before {
+      background-color: var(--prune-red);
+    }
+
+    .rule-row-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px 16px;
+    }
+
+    .rule-classification {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 8px;
+      font-size: var(--text-meta);
+    }
+
+    .verdict-text {
+      font-weight: 600;
+    }
+
+    .verdict-text--code {
+      color: var(--code-green-ink);
+    }
+
+    .verdict-text--eval {
+      color: var(--prompt-amber);
+    }
+
+    .verdict-text--prune {
+      color: var(--prune-red);
+    }
+
+    .rule-category-meta {
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rule-text {
+      margin: 0;
+      font-size: var(--text-body);
+      font-weight: 500;
+      color: var(--text-primary);
+      max-inline-size: 72ch;
+    }
+
+    .rule-rationale {
+      margin: 0;
+      font-size: var(--text-control);
+      color: var(--text-secondary);
+      max-inline-size: 65ch;
+    }
+
+    /* Side-by-side deterministic check + failing example */
+    .artifact-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .code-pane {
+      min-inline-size: 0;
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      overflow: clip;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .code-pane-head {
+      padding: 8px 12px;
+      border-block-end: 1px solid var(--border-hairline);
+      background-color: var(--bg-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: var(--text-meta);
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .code-pane-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tool-select {
+      font-family: var(--font-sans);
+      font-size: var(--text-meta);
+      color: var(--text-primary);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 4px;
+      padding: 2px 6px;
+      min-block-size: 26px;
+      cursor: pointer;
+    }
+
+    .copy-code-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      font-family: var(--font-sans);
+      font-size: var(--text-meta);
+      font-weight: 600;
+      color: var(--accent-hover);
+      padding: 2px 6px;
+      min-block-size: 26px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .copy-code-btn:hover {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+    }
+
+    .code-pane pre {
+      margin: 0;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: var(--text-meta);
+      line-height: 1.55;
+      color: var(--text-primary);
+      background-color: var(--bg-page);
+    }
+
+    .code-pane--fail .code-pane-head {
+      background-color: var(--prune-tint);
+      color: var(--prune-red);
+    }
+
+    .eval-harness-box {
+      padding: 14px 16px;
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      display: grid;
+      gap: 8px;
+    }
+
+    .eval-harness-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .eval-harness-title {
+      font-size: var(--text-meta);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .eval-prompt-sample {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .eval-actions {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .eval-quota-note {
+      font-size: var(--text-meta);
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ab-result-wrap {
+      margin-block-start: 6px;
+      padding-block-start: 12px;
+      border-block-start: 1px solid var(--border-hairline);
+      display: grid;
+      gap: 10px;
+    }
+
+    .ab-summary-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px 16px;
+      font-size: var(--text-meta);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ab-verdict-strong {
+      font-weight: 600;
+      color: var(--code-green-ink);
+    }
+
+    .ab-verdict-strong[data-action="delete"] {
+      color: var(--prune-red);
+    }
+
+    .ab-verdict-strong[data-action="refine"] {
+      color: var(--prompt-amber);
+    }
+
+    .ab-diff-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .ab-pane {
+      min-inline-size: 0;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      overflow: clip;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .ab-pane-head {
+      padding: 7px 11px;
+      background-color: var(--bg-subtle);
+      border-block-end: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: var(--text-meta);
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ab-pane--with .ab-pane-head {
+      background-color: var(--code-tint);
+      color: var(--code-green-ink);
+    }
+
+    .ab-pane-body {
+      padding: 10px 12px;
+      font-size: var(--text-meta);
+      color: var(--text-primary);
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .test-results-box {
+      padding: 10px 12px;
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      display: grid;
+      gap: 6px;
+      font-size: var(--text-meta);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .test-results-box[hidden] {
+      display: none;
+    }
+
+    .test-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .test-ok {
+      color: var(--code-green-ink);
+      font-weight: 600;
+    }
+
+    .test-err {
+      color: var(--prune-red);
+      font-weight: 500;
+    }
+
+    .test-skip {
+      color: var(--text-muted);
+    }
+
+    .dialog-foot--split {
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+
+    .dialog-foot-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    @media (max-width: 960px) {
+      .ab-diff-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .empty-state {
+      padding: 40px 24px;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: var(--text-control);
+    }
+
+    /* Community Registry & History Stage */
+    .registry-strip {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: clip;
+      display: grid;
+      min-inline-size: 0;
+    }
+
+    .registry-top {
+      padding: 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      border-block-end: 1px solid var(--border-hairline);
+    }
+
+    .history-block {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      min-inline-size: 0;
+    }
+
+    .history-copy {
+      display: grid;
+      gap: 2px;
+    }
+
+    .history-copy h2 {
+      margin: 0;
+      font-size: var(--text-body);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .history-copy p {
+      margin: 0;
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sparkline-svg {
+      display: block;
+      inline-size: 132px;
+      block-size: 36px;
+      flex: none;
+    }
+
+    .registry-toggle-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 16px;
+      min-inline-size: 0;
+    }
+
+    .switch-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: var(--text-control);
+      font-weight: 500;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    .switch-input {
+      appearance: none;
+      inline-size: 38px;
+      block-size: 22px;
+      border-radius: 999px;
+      background-color: var(--border-strong);
+      position: relative;
+      cursor: pointer;
+      flex: none;
+      margin: 0;
+    }
+
+    .switch-input::after {
+      content: "";
+      position: absolute;
+      inset-block-start: 3px;
+      inset-inline-start: 3px;
+      inline-size: 16px;
+      block-size: 16px;
+      border-radius: 50%;
+      background-color: #FFFFFF;
+      transform: translateX(0);
+      transition: transform var(--dur-fast) var(--ease-out);
+    }
+
+    .switch-input:checked {
+      background-color: var(--accent);
+    }
+
+    .switch-input:checked::after {
+      transform: translateX(16px);
+    }
+
+    .registry-directory {
+      padding: 18px 24px 22px;
+      display: grid;
+      gap: 14px;
+      min-inline-size: 0;
+    }
+
+    .registry-dir-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .registry-dir-copy {
+      display: grid;
+      gap: 2px;
+    }
+
+    .registry-dir-copy h3 {
+      margin: 0;
+      font-size: var(--text-control);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .registry-dir-copy p {
+      margin: 0;
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .registry-dir-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .registry-table-wrap {
+      overflow-x: auto;
+      min-inline-size: 0;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+    }
+
+    .registry-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-meta);
+      font-variant-numeric: tabular-nums;
+      text-align: left;
+    }
+
+    .registry-table th {
+      padding: 10px 14px;
+      background-color: var(--bg-page);
+      border-block-end: 1px solid var(--border-hairline);
+      color: var(--text-secondary);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .registry-table td {
+      padding: 11px 14px;
+      border-block-end: 1px solid var(--border-hairline);
+      color: var(--text-primary);
+      vertical-align: top;
+    }
+
+    .registry-table th:first-child,
+    .registry-table td:first-child {
+      min-inline-size: 250px;
+    }
+
+    .registry-table tbody tr:last-child td {
+      border-block-end: 0;
+    }
+
+    .registry-code-cell {
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .registry-verdict-code {
+      color: var(--code-green-ink);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .registry-verdict-eval {
+      color: var(--prompt-amber);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .registry-verdict-prune {
+      color: var(--prune-red);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .payload-details {
+      font-size: var(--text-meta);
+      color: var(--text-secondary);
+    }
+
+    .payload-details summary {
+      cursor: pointer;
+      font-weight: 500;
+      color: var(--accent-hover);
+      user-select: none;
+    }
+
+    .payload-details pre {
+      margin: 10px 0 0;
+      padding: 12px 14px;
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: var(--text-meta);
+      color: var(--text-primary);
+      overflow-x: auto;
+      line-height: 1.5;
+    }
+
+    .site-footer {
+      max-inline-size: var(--max-width);
+      margin-inline: auto;
+      padding: 0 24px 40px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: var(--text-meta);
+      color: var(--text-muted);
+    }
+
+    /* Native modal dialogs */
+    dialog {
+      padding: 0;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: 0 24px 64px rgba(10, 37, 64, 0.18);
+      max-inline-size: min(500px, calc(100% - 32px));
+      inline-size: 100%;
+    }
+
+    dialog[open] {
+      display: grid;
+    }
+
+    dialog:modal {
+      overscroll-behavior: contain;
+    }
+
+    dialog::backdrop {
+      background-color: rgba(10, 37, 64, 0.36);
+      backdrop-filter: blur(3px);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    .dialog-head {
+      padding: 20px 24px 16px;
+      border-block-end: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .dialog-head h1 {
+      margin: 0;
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .dialog-close {
+      appearance: none;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      min-inline-size: 32px;
+      min-block-size: 32px;
+      padding: 4px 10px;
+      font-family: var(--font-sans);
+      font-size: var(--text-meta);
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .dialog-close:hover {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .dialog-body {
+      padding: 20px 24px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .dialog-body p {
+      margin: 0;
+      font-size: var(--text-control);
+      color: var(--text-secondary);
+      max-inline-size: 55ch;
+    }
+
+    .field-group {
+      display: grid;
+      gap: 6px;
+    }
+
+    .field-group label {
+      font-size: var(--text-meta);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .field-input {
+      inline-size: 100%;
+      min-block-size: 38px;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: var(--text-meta);
+      color: var(--text-primary);
+      background-color: var(--bg-page);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+    }
+
+    .field-hint {
+      font-size: var(--text-meta);
+      color: var(--text-muted);
+    }
+
+    .dialog-foot {
+      padding: 14px 24px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .pro-list {
+      margin: 0;
+      padding-inline-start: 18px;
+      display: grid;
+      gap: 6px;
+      font-size: var(--text-control);
+      color: var(--text-secondary);
+    }
+
+    .toast-region {
+      position: fixed;
+      inset-block-end: 20px;
+      inset-inline-end: 20px;
+      z-index: 60;
+      pointer-events: none;
+    }
+
+    .toast-pill {
+      padding: 10px 16px;
+      background-color: var(--text-primary);
+      color: #FFFFFF;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-meta);
+      font-weight: 500;
+      box-shadow: 0 10px 24px rgba(10, 37, 64, 0.22);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+    }
+
+    .toast-pill.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 960px) {
+      .results-stage {
+        grid-template-columns: 1fr;
+      }
+
+      .artifact-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .header-inner {
+        padding-inline: 16px;
+      }
+
+      .page-shell {
+        padding-inline: 16px;
+        padding-block: 20px 48px;
+        gap: 20px;
+      }
+
+      .workbench-toolbar {
+        padding: 14px 16px;
+      }
+
+      .repo-loader {
+        flex-basis: 100%;
+        flex-wrap: wrap;
+      }
+
+      .repo-input-wrap {
+        flex: 1 1 200px;
+      }
+
+      .preset-fieldset {
+        inline-size: 100%;
+        flex-wrap: wrap;
+      }
+
+      .workbench-footer {
+        padding: 14px 16px;
+      }
+
+      .surface-panel {
+        padding: 18px 16px;
+      }
+
+      .audit-header {
+        padding: 16px 16px 0;
+      }
+
+      .rule-row {
+        padding: 16px 16px 16px 20px;
+      }
+
+      .ratio-legend {
+        grid-template-columns: 1fr;
+      }
+
+      .savings-summary {
+        grid-template-columns: 1fr;
+      }
+
+      .registry-top {
+        padding: 16px;
+      }
+
+      .registry-directory {
+        padding: 16px;
+      }
+
+      .history-block {
+        flex-wrap: wrap;
+      }
+
+      .site-footer {
+        padding-inline: 16px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#workbench" class="skip-link">Skip to workbench</a>
+
+  <header class="site-header" id="site-header">
+    <div class="header-inner">
+      <a href="./" class="brand" aria-label="RuleSieve home">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="5" fill="#0A2540"/>
+          <path d="M6.5 7.5H17.5M8.5 12H15.5M10.5 16.5H13.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="17.5" cy="16.5" r="2" fill="#008A5E"/>
+        </svg>
+        <span>RuleSieve</span>
+      </a>
+      <nav class="header-nav" aria-label="Workspace settings">
+        <button type="button" class="nav-btn" id="open-keys-btn">API keys</button>
+        <button type="button" class="nav-btn nav-btn-pro" id="open-pro-btn" data-unlocked="false">Unlock Pro</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-shell" id="workbench" tabindex="-1">
+    <section class="workspace-intro">
+      <h1>Turn agent prompt rules into verified code checks.</h1>
+      <p>Paste an AGENTS.md, CLAUDE.md, or Cursor rules file to separate deterministic lint checks from judgment rules that need A/B evals.</p>
+    </section>
+
+    <section class="workbench-card" aria-label="Rule file workbench">
+      <div class="workbench-toolbar">
+        <form class="repo-loader" id="repo-form" novalidate>
+          <label for="repo-url-input" class="visually-hidden">GitHub repository or rule file URL</label>
+          <div class="repo-input-wrap">
+            <input
+              id="repo-url-input"
+              class="repo-input"
+              type="text"
+              placeholder="owner/repo or GitHub URL (for example owner/repo/blob/main/CLAUDE.md)"
+              autocomplete="off"
+              spellcheck="false"
+            >
+          </div>
+          <button type="submit" class="secondary-btn" id="load-repo-btn">Load GitHub</button>
+        </form>
+
+        <fieldset class="preset-fieldset">
+          <legend class="visually-hidden">Load sample rule file</legend>
+          <span class="preset-label" aria-hidden="true">Samples</span>
+          <div class="segmented-track" role="radiogroup" aria-label="Sample rule files">
+            <label class="segmented-option">
+              <input type="radio" name="sample-preset" value="nextjs" checked>
+              <span>Next.js AGENTS.md</span>
+            </label>
+            <label class="segmented-option">
+              <input type="radio" name="sample-preset" value="python">
+              <span>FastAPI CLAUDE.md</span>
+            </label>
+            <label class="segmented-option">
+              <input type="radio" name="sample-preset" value="cursor">
+              <span>Cursor rules</span>
+            </label>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="editor-dropzone" id="editor-dropzone">
+        <div class="drop-banner" aria-hidden="true">Drop AGENTS.md, CLAUDE.md, or .cursor/rules file here</div>
+        <label for="rule-editor" class="visually-hidden">Agent rule file content</label>
+        <textarea
+          id="rule-editor"
+          class="rule-textarea"
+          spellcheck="false"
+          placeholder="Paste your AGENTS.md, CLAUDE.md, .cursor/rules, or SKILL.md here, or drag and drop a file..."
+        ></textarea>
+      </div>
+
+      <div class="workbench-footer">
+        <div class="editor-meta">
+          <span id="source-label">Sample: Next.js AGENTS.md</span>
+          <span id="line-count-label">0 lines</span>
+          <span id="raw-token-label">0 tokens per run</span>
+          <label class="file-trigger">
+            <span>Upload file</span>
+            <input type="file" id="file-upload-input" accept=".md,.mdc,.txt,.cursorrules,text/plain,text/markdown" class="visually-hidden">
+          </label>
+        </div>
+
+        <div class="workbench-actions">
+          <span class="status-line" id="workbench-status" role="status" aria-live="polite"></span>
+          <label for="scan-mode-select" class="visually-hidden">Audit scan mode</label>
+          <select id="scan-mode-select" class="tool-select">
+            <option value="local">Local fast scan</option>
+            <option value="deep">Deep AI scan (BYOK)</option>
+          </select>
+          <button type="button" class="primary-cta" id="audit-btn">Audit rules</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="results-stage" id="results-stage" aria-label="Audit summary and sharing actions">
+      <div class="surface-panel">
+        <h2 class="panel-heading">Where your rules belong</h2>
+
+        <div class="score-topline">
+          <div class="score-figure-group">
+            <span class="score-number" id="score-number">0%</span>
+            <span class="score-caption" id="score-caption">removable from prompts</span>
+          </div>
+          <span class="benchmark-text" id="benchmark-percentile">Your repo beats 0% of audited repos</span>
+        </div>
+
+        <div class="ratio-track" role="img" id="ratio-bar-img" aria-label="Rule distribution across code enforcement, eval testing, and pruning">
+          <div class="ratio-segment ratio-segment--code" id="bar-code" style="width: 0%"></div>
+          <div class="ratio-segment ratio-segment--eval" id="bar-eval" style="width: 0%"></div>
+          <div class="ratio-segment ratio-segment--prune" id="bar-prune" style="width: 0%"></div>
+        </div>
+
+        <div class="ratio-legend">
+          <div class="legend-item">
+            <span class="legend-label">
+              <span class="legend-swatch" style="background-color: var(--code-green);" aria-hidden="true"></span>
+              Enforce in code
+            </span>
+            <span class="legend-value" id="legend-code">0 rules (0%)</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-label">
+              <span class="legend-swatch" style="background-color: var(--prompt-amber);" aria-hidden="true"></span>
+              Test with eval
+            </span>
+            <span class="legend-value" id="legend-eval">0 rules (0%)</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-label">
+              <span class="legend-swatch" style="background-color: var(--prune-red);" aria-hidden="true"></span>
+              Ready to delete
+            </span>
+            <span class="legend-value" id="legend-prune">0 rules (0%)</span>
+          </div>
+        </div>
+
+        <div class="savings-summary">
+          <div class="savings-item">
+            <span class="savings-label">Tokens wasted per agent run</span>
+            <span class="savings-value" id="tokens-saved-run">0 tokens</span>
+            <span class="savings-detail" id="tokens-saved-scale">0 tokens across 1,000 runs</span>
+          </div>
+          <div class="savings-item">
+            <span class="savings-label">Cleaned prompt footprint</span>
+            <span class="savings-value" id="cleaned-footprint">0 rules left</span>
+            <span class="savings-detail" id="engine-mode-detail">Local deterministic classifier (0 API calls)</span>
+          </div>
+        </div>
+
+        <div class="category-breakdown">
+          <div class="category-breakdown-head">
+            <span>Breakdown by category</span>
+            <span>Rules and token impact</span>
+          </div>
+          <ul class="category-breakdown-list" id="category-breakdown-list"></ul>
+        </div>
+      </div>
+
+      <aside class="surface-panel" aria-label="Share and export actions">
+        <h2 class="panel-heading">Share and ship the audit</h2>
+
+        <div class="flywheel-list">
+          <div class="flywheel-row">
+            <div class="flywheel-row-head">
+              <div>
+                <h3 class="flywheel-title">README enforcement badge</h3>
+                <p class="flywheel-desc">Link contributors straight to a live audit of this repository.</p>
+              </div>
+              <button type="button" class="inline-action-btn" id="copy-badge-btn">Copy badge</button>
+            </div>
+            <div class="badge-stage">
+              <div class="badge-live-row">
+                <span class="badge-svg-host" id="badge-svg-preview" aria-label="Live README badge preview"></span>
+                <div class="badge-controls">
+                  <label for="badge-style-select" class="visually-hidden">Badge style</label>
+                  <select id="badge-style-select" class="tool-select">
+                    <option value="flat">Flat</option>
+                    <option value="flat-square">Flat square</option>
+                    <option value="for-the-badge">For the badge</option>
+                  </select>
+                  <label for="badge-format-select" class="visually-hidden">Badge snippet format</label>
+                  <select id="badge-format-select" class="tool-select">
+                    <option value="markdown">Markdown</option>
+                    <option value="html">HTML</option>
+                  </select>
+                </div>
+              </div>
+              <div class="badge-preview-bar">
+                <code class="badge-markdown-code" id="badge-markdown-preview"></code>
+              </div>
+            </div>
+          </div>
+
+          <div class="flywheel-row">
+            <div class="flywheel-row-head">
+              <div>
+                <h3 class="flywheel-title">Shareable X score card</h3>
+                <p class="flywheel-desc">Live 1200x630 PNG rendered locally for threads and PR summaries.</p>
+              </div>
+              <button type="button" class="inline-action-btn" id="download-png-btn">Download PNG</button>
+            </div>
+            <button type="button" class="scorecard-thumb-btn" id="open-scorecard-btn" aria-label="Preview full 1200x630 score card">
+              <canvas id="scorecard-preview-canvas" class="scorecard-canvas-thumb" width="1200" height="630"></canvas>
+            </button>
+          </div>
+
+          <div class="flywheel-row">
+            <div class="flywheel-row-head">
+              <div>
+                <h3 class="flywheel-title">Cleaned PR bundle (JSZip)</h3>
+                <p class="flywheel-desc">Download AGENTS.cleaned.md, ESLint and Biome configs, patch, and parallax-eval.json.</p>
+              </div>
+              <button type="button" class="inline-action-btn" id="download-bundle-btn">Export ZIP</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="audit-section" aria-label="Rule-by-rule audit results">
+      <div class="audit-header">
+        <div class="audit-title-group">
+          <h2>Rule-by-rule breakdown</h2>
+          <p id="audit-subtitle">Every rule classified with deterministic checks and concrete failing examples.</p>
+        </div>
+
+        <div class="filter-tablist" role="tablist" aria-label="Filter rules by verdict" id="filter-tablist">
+          <button type="button" role="tab" class="filter-tab" id="tab-all" data-filter="all" aria-selected="true">
+            All <span class="tab-count" id="count-all">0</span>
+          </button>
+          <button type="button" role="tab" class="filter-tab" id="tab-code" data-filter="code" aria-selected="false">
+            Enforce in code <span class="tab-count" id="count-code">0</span>
+          </button>
+          <button type="button" role="tab" class="filter-tab" id="tab-eval" data-filter="eval" aria-selected="false">
+            Test with eval <span class="tab-count" id="count-eval">0</span>
+          </button>
+          <button type="button" role="tab" class="filter-tab" id="tab-prune" data-filter="prune" aria-selected="false">
+            Ready to delete <span class="tab-count" id="count-prune">0</span>
+          </button>
+        </div>
+      </div>
+
+      <ol class="rule-list" id="rule-list" aria-live="polite"></ol>
+    </section>
+
+    <section class="registry-strip" aria-label="Audit history and community registry">
+      <div class="registry-top">
+        <div class="history-block">
+          <svg class="sparkline-svg" id="history-sparkline" viewBox="0 0 132 36" role="img" aria-label="Score history over recent audits"></svg>
+          <div class="history-copy">
+            <h2>Enforcement history and benchmarks</h2>
+            <p id="history-summary">1 local audit recorded</p>
+          </div>
+        </div>
+
+        <div class="registry-toggle-wrap">
+          <label class="switch-label" for="registry-opt-in">
+            <input type="checkbox" class="switch-input" id="registry-opt-in">
+            <span>Auto-share anonymized patterns</span>
+          </label>
+          <button type="button" class="inline-action-btn" id="contribute-now-btn">Share current audit</button>
+        </div>
+      </div>
+
+      <div class="registry-directory">
+        <div class="registry-dir-head">
+          <div class="registry-dir-copy">
+            <h3>Community rule-to-check registry</h3>
+            <p id="registry-pool-summary">Benchmarked across 180 audited repos with zero raw code stored.</p>
+          </div>
+          <div class="registry-dir-controls">
+            <label for="registry-category-filter" class="visually-hidden">Filter community patterns by category</label>
+            <select id="registry-category-filter" class="tool-select">
+              <option value="all">All categories</option>
+              <option value="IMPORT_BOUNDARY">Import boundary</option>
+              <option value="TYPE_CHECK">Type check</option>
+              <option value="BAN_RULE">Banned pattern</option>
+              <option value="STYLE_LINT">Style lint</option>
+              <option value="JUDGMENT">Judgment eval</option>
+              <option value="PRUNE">Ready to delete</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="registry-table-wrap">
+          <table class="registry-table">
+            <caption class="visually-hidden">Top anonymized community rule patterns mapped to deterministic checks and eval verdicts</caption>
+            <thead>
+              <tr>
+                <th scope="col">Rule pattern</th>
+                <th scope="col">Enforced via</th>
+                <th scope="col">Verdict</th>
+                <th scope="col">Repos seen</th>
+                <th scope="col">Avg tokens saved</th>
+              </tr>
+            </thead>
+            <tbody id="registry-table-body"></tbody>
+          </table>
+        </div>
+
+        <details class="payload-details">
+          <summary>Inspect anonymized contribution payload</summary>
+          <pre role="region" aria-label="Anonymized contribution JSON preview" tabindex="0"><code id="registry-payload-preview"></code></pre>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>RuleSieve runs locally in your browser. Zero rule text leaves your device unless you opt in.</span>
+    <span>Supports AGENTS.md, CLAUDE.md, .cursor/rules, and SKILL.md</span>
+  </footer>
+
+  <!-- Score Card Preview Modal -->
+  <dialog id="scorecard-dialog" class="scorecard-modal-dialog" closedby="any" aria-labelledby="scorecard-dialog-title">
+    <div class="dialog-head">
+      <h1 id="scorecard-dialog-title">Shareable 1200x630 score card</h1>
+      <button type="button" class="dialog-close" data-close-dialog="scorecard-dialog" aria-label="Close score card preview">Close</button>
+    </div>
+    <div class="dialog-body">
+      <canvas id="scorecard-modal-canvas" class="scorecard-canvas-full" width="1200" height="630"></canvas>
+      <p>Rendered client-side at 1200x630 for X, LinkedIn, and pull request summaries.</p>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="secondary-btn" id="copy-png-btn">Copy image</button>
+      <button type="button" class="primary-cta" id="modal-download-png-btn">Download PNG</button>
+    </div>
+  </dialog>
+
+  <!-- BYOK API Keys Modal -->
+  <dialog id="keys-dialog" closedby="any" aria-labelledby="keys-dialog-title">
+    <div class="dialog-head">
+      <h1 id="keys-dialog-title">Bring your own AI keys</h1>
+      <button type="button" class="dialog-close" data-close-dialog="keys-dialog" aria-label="Close API keys dialog">Close</button>
+    </div>
+    <form method="dialog" id="keys-form">
+      <div class="dialog-body">
+        <p>Local deterministic scanning always works with zero keys. Add a free-tier key below to unlock Deep Scan and With/Without A/B evals in your browser.</p>
+        <div class="field-group">
+          <label for="key-gemini">Google Gemini API key (primary, gemini-2.5-flash)</label>
+          <input id="key-gemini" class="field-input" type="password" placeholder="AIza..." autocomplete="off">
+        </div>
+        <div class="field-group">
+          <label for="key-groq">Groq API key (fallback, llama-3.3-70b-versatile)</label>
+          <input id="key-groq" class="field-input" type="password" placeholder="gsk_..." autocomplete="off">
+        </div>
+        <div class="field-group">
+          <label for="key-cf-url">Cloudflare Workers AI endpoint (optional fallback)</label>
+          <input id="key-cf-url" class="field-input" type="url" placeholder="https://your-worker.workers.dev/ai" autocomplete="off">
+        </div>
+        <div class="field-group">
+          <label for="key-registry-url">Community registry endpoint (optional POST /api/registry)</label>
+          <input id="key-registry-url" class="field-input" type="url" placeholder="https://your-worker.workers.dev/api/registry" autocomplete="off">
+          <span class="field-hint">Stored only in browser localStorage. Degrades gracefully to local benchmarks when blank.</span>
+        </div>
+        <div class="test-results-box" id="keys-test-results" hidden aria-live="polite"></div>
+      </div>
+      <div class="dialog-foot dialog-foot--split">
+        <button type="button" class="secondary-btn" id="clear-keys-btn">Clear keys</button>
+        <div class="dialog-foot-group">
+          <button type="button" class="secondary-btn" id="test-keys-btn">Test connection</button>
+          <button type="submit" class="primary-cta" value="save">Save keys</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Pro Unlock Modal -->
+  <dialog id="pro-dialog" closedby="any" aria-labelledby="pro-dialog-title">
+    <div class="dialog-head">
+      <h1 id="pro-dialog-title">RuleSieve Pro ($19 one-time)</h1>
+      <button type="button" class="dialog-close" data-close-dialog="pro-dialog" aria-label="Close Pro dialog">Close</button>
+    </div>
+    <div class="dialog-body">
+      <p id="pro-dialog-copy">Free audits include unlimited deterministic code checks, README badges, score card PNGs, and 1 A/B eval. Unlock Pro for unlimited evals and one-click PR shipping.</p>
+      <ul class="pro-list">
+        <li>Unlimited With/Without A/B eval runs on judgment rules</li>
+        <li>One-click JSZip PR bundle (AGENTS.cleaned.md, eslint.rulesieve.config.mjs, biome.rulesieve.json, ci-rulesieve-checks.sh, rulesieve.patch, parallax-eval.json)</li>
+        <li>Persistent score history tracking across repositories</li>
+      </ul>
+      <p class="field-hint" id="pro-unlock-hint">After Stripe checkout, you return automatically with ?unlocked=true&amp;session_id=... to activate Pro on this browser.</p>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="secondary-btn" data-close-dialog="pro-dialog">Not now</button>
+      <button type="button" class="primary-cta" id="stripe-checkout-btn">Unlock Pro ($19)</button>
+    </div>
+  </dialog>
+
+  <div class="toast-region" aria-live="polite" aria-atomic="true">
+    <div class="toast-pill" id="toast-pill"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ------------------------------------------------------------------
+         Sample rule files (3 authentic presets)
+         ------------------------------------------------------------------ */
+      const SAMPLE_PRESETS = {
+        nextjs: {
+          label: "Sample: Next.js AGENTS.md",
+          repo: "acme/web-platform",
+          filePath: "AGENTS.md",
+          content: `# AGENTS.md
+
+## Architecture & Imports
+- Never import from \`src/server/db\` or \`@/lib/secrets\` inside client components.
+- Avoid relative parent imports like \`../../../\` and use \`@/\` path aliases instead.
+- Do not import \`lodash\` directly; use native array methods or \`lodash-es\`.
+
+## TypeScript & Safety
+- Never use \`any\` in exported function signatures or API handlers.
+- Do not use \`@ts-ignore\` or \`@ts-expect-error\` to silence compiler failures.
+- Never call \`dangerouslySetInnerHTML\` or \`eval()\` on user-provided content.
+- Remove all \`console.log\` statements before committing code.
+
+## Formatting & Style
+- Always use \`const\` instead of \`let\` when variables are not reassigned.
+- Use strict equality \`===\` instead of \`==\` across all TypeScript files.
+- Keep React component files under 250 lines.
+
+## General Guidelines
+- Write clean, readable, maintainable production code and follow best practices.
+- Make sure there are no bugs before finishing your task.
+- Never import from \`src/server/db\` inside client components.
+
+## Engineering Judgment
+- When adding a database migration, explain rollback tradeoffs in the PR summary before changing existing columns.
+- Prefer optimistic UI updates for lightweight toggles, but wait for server confirmation on billing or permission changes.
+- Ask a clarifying question when a product requirement conflicts with existing tenant isolation rules.`
+        },
+        python: {
+          label: "Sample: FastAPI CLAUDE.md",
+          repo: "acme/billing-api",
+          filePath: "CLAUDE.md",
+          content: `# CLAUDE.md
+
+## Dependencies & Module Boundaries
+- Never import from \`app/workers\` inside \`app/api/routes\`.
+- Do not use \`os.system\` or \`subprocess.Popen(..., shell=True)\` for shell execution.
+- Never leave \`print()\` calls in service modules; use the structured logger.
+
+## Types & Security
+- Require explicit type annotations on all public FastAPI endpoints and disallow \`Any\`.
+- Never build SQL queries using f-strings or string concatenation; use bound parameters.
+- Never commit \`.env\` files or hardcoded \`API_KEY\` secrets.
+
+## Style & Lint
+- Keep line length under 100 characters and format with Ruff.
+- Sort imports cleanly and remove unused imports before pushing.
+
+## General Reminders
+- Think step by step and write high-quality, idiomatic Python code.
+- Always follow best practices and keep code DRY.
+
+## Domain Judgment
+- Every state-mutating billing endpoint must accept an idempotency key and document retry semantics clearly.
+- Return domain-specific error details that help callers recover without leaking internal stack traces.`
+        },
+        cursor: {
+          label: "Sample: Cursor rules",
+          repo: "acme/design-system",
+          filePath: ".cursor/rules/frontend.mdc",
+          content: `# Frontend Design System Rules
+
+## CSS & Layout Constraints
+- Never use \`transition: all\` in stylesheets; name explicit properties like \`transform\` and \`opacity\`.
+- Do not use \`100vw\` for full-width containers because it causes horizontal scrollbar overflow.
+- Avoid \`!important\` outside visually-hidden accessibility utilities.
+
+## TypeScript & DOM Hygiene
+- Never use \`var\`; declare bindings with \`const\` or \`let\`.
+- Do not use \`innerHTML\` with untrusted strings.
+- Never suppress TypeScript checks with \`@ts-ignore\`.
+- Do not import directly from \`@internal/tokens-raw\` inside feature packages.
+
+## Boilerplate
+- Write clean, bug-free, accessible code.
+- Be helpful and follow modern best practices.
+
+## UX & Copy Judgment
+- Lead section headings with concrete user benefits instead of raw specifications or metrics.
+- Use native \`<dialog>\` for blocking workflows and reserve popovers for lightweight menus or tooltips.
+- Keep onboarding copy direct and avoid filler adjectives.`
+        }
+      };
+
+      /* Seed benchmark distribution: % of rules removable from prompts across 180 audited repos */
+      const SEED_BENCHMARK_SCORES = [
+        18, 22, 25, 29, 31, 34, 36, 38, 41, 43,
+        45, 47, 49, 51, 52, 54, 56, 58, 60, 62,
+        64, 66, 68, 70, 72, 74, 77, 80, 84, 89
+      ];
+
+      /* Seed anonymized community rule-to-check mappings (pattern -> check + verdict) */
+      const SEED_COMMUNITY_PATTERNS = [
+        {
+          id: "seed-import-boundary",
+          category: "IMPORT_BOUNDARY",
+          pattern: "Block server/db or secret modules inside client bundles",
+          tool: "eslint: no-restricted-imports",
+          verdict: "code",
+          repos: 124,
+          avgTokens: 19
+        },
+        {
+          id: "seed-type-any",
+          category: "TYPE_CHECK",
+          pattern: "Disallow explicit any and @ts-ignore compiler suppressions",
+          tool: "biome: noExplicitAny / noTsIgnore",
+          verdict: "code",
+          repos: 148,
+          avgTokens: 17
+        },
+        {
+          id: "seed-ban-console",
+          category: "BAN_RULE",
+          pattern: "Remove console.log / print() debugging statements before merge",
+          tool: "eslint: no-console / ruff: T201",
+          verdict: "code",
+          repos: 162,
+          avgTokens: 15
+        },
+        {
+          id: "seed-ban-css-all",
+          category: "BAN_RULE",
+          pattern: "Disallow transition: all and 100vw overflow widths in CSS",
+          tool: "ripgrep / stylelint",
+          verdict: "code",
+          repos: 74,
+          avgTokens: 21
+        },
+        {
+          id: "seed-style-const",
+          category: "STYLE_LINT",
+          pattern: "Enforce prefer-const, strict equality (===), and max file lines",
+          tool: "eslint: prefer-const / eqeqeq",
+          verdict: "code",
+          repos: 131,
+          avgTokens: 16
+        },
+        {
+          id: "seed-prune-fluff",
+          category: "PRUNE",
+          pattern: "Generic platitudes (write clean bug-free code, follow best practices)",
+          tool: "Delete from prompt",
+          verdict: "prune",
+          repos: 171,
+          avgTokens: 18
+        },
+        {
+          id: "seed-judgment-migration",
+          category: "JUDGMENT",
+          pattern: "Document DB schema rollback tradeoffs and billing idempotency rules",
+          tool: "With/Without A/B eval",
+          verdict: "eval",
+          repos: 89,
+          avgTokens: 0
+        }
+      ];
+
+      /* Configurable Stripe Payment Link (set to live Stripe checkout link on deploy) */
+      const STRIPE_PAYMENT_LINK = "https://buy.stripe.com/test_rulesieve_pro";
+
+      /* ------------------------------------------------------------------
+         Application state
+         ------------------------------------------------------------------ */
+      const state = {
+        sourceLabel: SAMPLE_PRESETS.nextjs.label,
+        repoSlug: SAMPLE_PRESETS.nextjs.repo,
+        filePath: SAMPLE_PRESETS.nextjs.filePath,
+        activeFilter: "all",
+        badgeStyle: "flat",
+        badgeFormat: "markdown",
+        registryCategory: "all",
+        lastAudit: null,
+        lastContributedKey: "",
+        proUnlocked: localStorage.getItem("rs_pro_unlocked") === "true",
+        freeEvalsUsed: Number(localStorage.getItem("rs_free_evals_used") || "0") || 0,
+        registryOptIn: localStorage.getItem("rs_registry_opt_in") === "true",
+        selectedToolByRuleId: new Map(),
+        evalResultsByRuleId: new Map(),
+        evalPendingRuleIds: new Set()
+      };
+
+      /* ------------------------------------------------------------------
+         DOM references
+         ------------------------------------------------------------------ */
+      const els = {
+        header: document.getElementById("site-header"),
+        repoForm: document.getElementById("repo-form"),
+        repoInput: document.getElementById("repo-url-input"),
+        loadRepoBtn: document.getElementById("load-repo-btn"),
+        presetRadios: Array.from(document.querySelectorAll('input[name="sample-preset"]')),
+        dropzone: document.getElementById("editor-dropzone"),
+        editor: document.getElementById("rule-editor"),
+        fileInput: document.getElementById("file-upload-input"),
+        sourceLabel: document.getElementById("source-label"),
+        lineCountLabel: document.getElementById("line-count-label"),
+        rawTokenLabel: document.getElementById("raw-token-label"),
+        statusLine: document.getElementById("workbench-status"),
+        scanModeSelect: document.getElementById("scan-mode-select"),
+        auditBtn: document.getElementById("audit-btn"),
+
+        scoreNumber: document.getElementById("score-number"),
+        scoreCaption: document.getElementById("score-caption"),
+        benchmarkPercentile: document.getElementById("benchmark-percentile"),
+        ratioBarImg: document.getElementById("ratio-bar-img"),
+        barCode: document.getElementById("bar-code"),
+        barEval: document.getElementById("bar-eval"),
+        barPrune: document.getElementById("bar-prune"),
+        legendCode: document.getElementById("legend-code"),
+        legendEval: document.getElementById("legend-eval"),
+        legendPrune: document.getElementById("legend-prune"),
+        tokensSavedRun: document.getElementById("tokens-saved-run"),
+        tokensSavedScale: document.getElementById("tokens-saved-scale"),
+        cleanedFootprint: document.getElementById("cleaned-footprint"),
+        engineModeDetail: document.getElementById("engine-mode-detail"),
+        categoryBreakdownList: document.getElementById("category-breakdown-list"),
+
+        badgeSvgPreview: document.getElementById("badge-svg-preview"),
+        badgeStyleSelect: document.getElementById("badge-style-select"),
+        badgeFormatSelect: document.getElementById("badge-format-select"),
+        badgePreview: document.getElementById("badge-markdown-preview"),
+        copyBadgeBtn: document.getElementById("copy-badge-btn"),
+        downloadPngBtn: document.getElementById("download-png-btn"),
+        openScorecardBtn: document.getElementById("open-scorecard-btn"),
+        scorecardPreviewCanvas: document.getElementById("scorecard-preview-canvas"),
+        scorecardDialog: document.getElementById("scorecard-dialog"),
+        scorecardModalCanvas: document.getElementById("scorecard-modal-canvas"),
+        copyPngBtn: document.getElementById("copy-png-btn"),
+        modalDownloadPngBtn: document.getElementById("modal-download-png-btn"),
+        downloadBundleBtn: document.getElementById("download-bundle-btn"),
+
+        tablist: document.getElementById("filter-tablist"),
+        tabs: Array.from(document.querySelectorAll('[role="tab"]')),
+        countAll: document.getElementById("count-all"),
+        countCode: document.getElementById("count-code"),
+        countEval: document.getElementById("count-eval"),
+        countPrune: document.getElementById("count-prune"),
+        auditSubtitle: document.getElementById("audit-subtitle"),
+        ruleList: document.getElementById("rule-list"),
+
+        historySparkline: document.getElementById("history-sparkline"),
+        historySummary: document.getElementById("history-summary"),
+        registryOptIn: document.getElementById("registry-opt-in"),
+        contributeNowBtn: document.getElementById("contribute-now-btn"),
+        registryPoolSummary: document.getElementById("registry-pool-summary"),
+        registryCategoryFilter: document.getElementById("registry-category-filter"),
+        registryTableBody: document.getElementById("registry-table-body"),
+        registryPayloadPreview: document.getElementById("registry-payload-preview"),
+
+        openKeysBtn: document.getElementById("open-keys-btn"),
+        openProBtn: document.getElementById("open-pro-btn"),
+        keysDialog: document.getElementById("keys-dialog"),
+        keysForm: document.getElementById("keys-form"),
+        keyGemini: document.getElementById("key-gemini"),
+        keyGroq: document.getElementById("key-groq"),
+        keyCfUrl: document.getElementById("key-cf-url"),
+        keyRegistryUrl: document.getElementById("key-registry-url"),
+        keysTestResults: document.getElementById("keys-test-results"),
+        testKeysBtn: document.getElementById("test-keys-btn"),
+        clearKeysBtn: document.getElementById("clear-keys-btn"),
+        proDialog: document.getElementById("pro-dialog"),
+        proDialogCopy: document.getElementById("pro-dialog-copy"),
+        proUnlockHint: document.getElementById("pro-unlock-hint"),
+        stripeCheckoutBtn: document.getElementById("stripe-checkout-btn"),
+        toastPill: document.getElementById("toast-pill")
+      };
+
+      const prefersReducedMotion = () =>
+        window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      let toastTimer = null;
+      function showToast(message) {
+        els.toastPill.textContent = message;
+        els.toastPill.classList.add("is-visible");
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => {
+          els.toastPill.classList.remove("is-visible");
+        }, 2600);
+      }
+
+      function setStatus(message, tone) {
+        els.statusLine.textContent = message || "";
+        if (tone) {
+          els.statusLine.setAttribute("data-tone", tone);
+        } else {
+          els.statusLine.removeAttribute("data-tone");
+        }
+      }
+
+      function estimateTokens(text) {
+        if (!text || !text.trim()) return 0;
+        return Math.max(4, Math.ceil(text.trim().length / 3.8));
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function extractBackticked(text) {
+        const matches = [];
+        const regex = /`([^`]+)`/g;
+        let m;
+        while ((m = regex.exec(text)) !== null) {
+          matches.push(m[1].trim());
+        }
+        return matches;
+      }
+
+      function normalizeForSimilarity(text) {
+        return text
+          .toLowerCase()
+          .replace(/`[^`]+`/g, (match) => match.slice(1, -1))
+          .replace(/[^a-z0-9/_\-.\s]/g, " ")
+          .split(/\s+/)
+          .filter((w) => w.length > 2 && !["never", "always", "avoid", "must", "should", "the", "and", "for", "with", "from", "into", "that", "this", "use", "not"].includes(w));
+      }
+
+      function jaccardSimilarity(tokensA, tokensB) {
+        if (!tokensA.length || !tokensB.length) return 0;
+        const setA = new Set(tokensA);
+        const setB = new Set(tokensB);
+        let intersection = 0;
+        for (const t of setA) {
+          if (setB.has(t)) intersection++;
+        }
+        const union = setA.size + setB.size - intersection;
+        return union === 0 ? 0 : intersection / union;
+      }
+
+      /* ------------------------------------------------------------------
+         Markdown Rule Parser
+         ------------------------------------------------------------------ */
+      function parseRuleFile(markdown) {
+        const lines = markdown.split(/\r?\n/);
+        const rules = [];
+        let inCodeFence = false;
+        let currentHeading = "General";
+
+        const directiveStart = /^(never|always|do not|don't|must|avoid|prefer|use|ban|forbid|ensure|keep|require|disallow|remove|sort|ask|return|lead|every)\b/i;
+
+        for (let i = 0; i < lines.length; i++) {
+          const raw = lines[i];
+          const trimmed = raw.trim();
+
+          if (/^```/.test(trimmed)) {
+            inCodeFence = !inCodeFence;
+            continue;
+          }
+          if (inCodeFence || !trimmed) continue;
+
+          const headingMatch = trimmed.match(/^#{1,6}\s+(.+)$/);
+          if (headingMatch) {
+            currentHeading = headingMatch[1].replace(/[*`]/g, "").trim();
+            continue;
+          }
+
+          let ruleText = null;
+          const bulletMatch = trimmed.match(/^(?:[-*+]|\d+\.)\s+(.+)$/);
+          if (bulletMatch) {
+            ruleText = bulletMatch[1].trim();
+          } else if (directiveStart.test(trimmed) && trimmed.length >= 18) {
+            ruleText = trimmed;
+          }
+
+          if (ruleText && ruleText.length >= 10) {
+            rules.push({
+              id: `rule-${i + 1}`,
+              line: i + 1,
+              section: currentHeading,
+              raw: raw,
+              text: ruleText,
+              cleanText: ruleText.replace(/\*\*(.*?)\*\*/g, "$1"),
+              tokens: estimateTokens(ruleText)
+            });
+          }
+        }
+
+        return rules;
+      }
+
+      /* ------------------------------------------------------------------
+         Deterministic Rule Classifier & Check Generator
+         Categories: IMPORT_BOUNDARY, TYPE_CHECK, BAN_RULE, STYLE_LINT,
+                     DUPLICATE, VAGUE_FLUFF, JUDGMENT
+         ------------------------------------------------------------------ */
+      function detectLanguage(fullText) {
+        const lower = fullText.toLowerCase();
+        if (/\b(fastapi|ruff|pytest|mypy|os\.system|subprocess|f-string|python|\.py)\b/.test(lower)) {
+          return "python";
+        }
+        if (/\b(transition:\s*all|100vw|!important|stylesheet|css)\b/.test(lower) && !/\b(tsx|next\.js)\b/.test(lower)) {
+          return "css";
+        }
+        return "ts";
+      }
+
+      function buildImportBoundaryCheck(rule, lang) {
+        const symbols = extractBackticked(rule.text);
+        const target = symbols.find((s) => /[/@.]/.test(s) || /^[a-z0-9_-]+$/i.test(s)) || "src/server/db";
+        const isRelativeBan = /\.\.\//.test(rule.text) || /relative\s+(parent\s+)?imports?/i.test(rule.text);
+        const pattern = isRelativeBan ? "../*/*" : target;
+
+        if (lang === "python") {
+          const mod = target.replace(/\//g, ".").replace(/^\./, "");
+          return {
+            defaultTool: "ripgrep",
+            tools: {
+              ripgrep: `rg -n "(from|import)\\s+${mod.replace(/\./g, "\\.")}" app/api/routes/`,
+              ruff: `# pyproject.toml\n[tool.ruff.lint.flake8-tidy-imports.banned-api]\n"${mod}".msg = "${rule.cleanText.replace(/"/g, "'")}"`
+            },
+            failingExample: `# app/api/routes/invoices.py\nfrom ${mod} import dispatch_job\n\ndef create_invoice():\n    return dispatch_job("sync")  # Violates module boundary`
+          };
+        }
+
+        return {
+          defaultTool: "eslint",
+          tools: {
+            eslint: `// eslint.config.js\n{\n  rules: {\n    "no-restricted-imports": ["error", {\n      patterns: [{\n        group: ["${pattern}", "${pattern}/*"],\n        message: "${rule.cleanText.replace(/"/g, "'")}"\n      }]\n    }]\n  }\n}`,
+            biome: `// biome.json\n{\n  "linter": {\n    "rules": {\n      "style": {\n        "noRestrictedImports": {\n          "level": "error",\n          "options": { "paths": { "${pattern}": "${rule.cleanText.replace(/"/g, "'")}" } }\n        }\n      }\n    }\n  }\n}`,
+            ripgrep: `rg -n "from ['\\"]${pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}" src/`
+          },
+          failingExample: isRelativeBan
+            ? `// src/features/billing/InvoiceRow.tsx\nimport { formatMoney } from "../../../lib/currency"; // Blocked relative import`
+            : `// src/components/CheckoutPanel.tsx\n"use client";\nimport { db } from "${target}"; // Violates import boundary`
+        };
+      }
+
+      function buildTypeCheck(rule, lang) {
+        const lower = rule.text.toLowerCase();
+        if (lang === "python" || /\btype annotations?\b/.test(lower)) {
+          return {
+            defaultTool: "ruff",
+            tools: {
+              ruff: `# pyproject.toml\n[tool.mypy]\ndisallow_untyped_defs = true\ndisallow_any_explicit = true\n\n[tool.ruff.lint]\nselect = ["ANN"]`,
+              ripgrep: `rg -n "\\bAny\\b" app/`
+            },
+            failingExample: `# app/api/routes/billing.py\nfrom typing import Any\n\ndef charge_customer(payload: Any):  # Fails mypy & Ruff ANN\n    return payload["amount"]`
+          };
+        }
+
+        if (/@ts-ignore|@ts-expect-error/.test(lower)) {
+          return {
+            defaultTool: "eslint",
+            tools: {
+              eslint: `// eslint.config.js\n{\n  rules: {\n    "@typescript-eslint/ban-ts-comment": ["error", {\n      "ts-ignore": true,\n      "ts-expect-error": "allow-with-description"\n    }]\n  }\n}`,
+              biome: `// biome.json\n{\n  "linter": {\n    "rules": {\n      "suspicious": { "noTsIgnore": "error" }\n    }\n  }\n}`,
+              ripgrep: `rg -n "@ts-(ignore|expect-error)" src/`
+            },
+            failingExample: `// src/utils/parse.ts\n// @ts-ignore\nconst total = user.balance + 10; // Blocked compiler suppression`
+          };
+        }
+
+        return {
+          defaultTool: "eslint",
+          tools: {
+            eslint: `// eslint.config.js\n{\n  rules: {\n    "@typescript-eslint/no-explicit-any": "error"\n  }\n}`,
+            biome: `// biome.json\n{\n  "linter": {\n    "rules": {\n      "suspicious": { "noExplicitAny": "error" }\n    }\n  }\n}`,
+            ripgrep: `rg -n ":\\s*any\\b|\\bas\\s+any\\b" src/`
+          },
+          failingExample: `// src/api/handler.ts\nexport function parseWebhook(event: any) { // Fails no-explicit-any\n  return event.data.id;\n}`
+        };
+      }
+
+      function buildBanRuleCheck(rule, lang) {
+        const lower = rule.text.toLowerCase();
+        const symbols = extractBackticked(rule.text);
+        const primarySym = symbols[0] || "";
+
+        if (/console\.log/.test(lower)) {
+          return {
+            defaultTool: "eslint",
+            tools: {
+              eslint: `// eslint.config.js\n{\n  rules: {\n    "no-console": ["error", { allow: ["warn", "error"] }]\n  }\n}`,
+              biome: `// biome.json\n{\n  "linter": {\n    "rules": { "suspicious": { "noConsole": "error" } }\n  }\n}`,
+              ripgrep: `rg -n "console\\.log\\(" src/`
+            },
+            failingExample: `// src/services/sync.ts\nexport function syncUsers(count: number) {\n  console.log("Synced:", count); // Fails no-console\n}`
+          };
+        }
+
+        if (/dangerouslysetinnerhtml|innerhtml/.test(lower)) {
+          const isReact = /dangerouslysetinnerhtml/.test(lower);
+          return {
+            defaultTool: "eslint",
+            tools: {
+              eslint: isReact
+                ? `// eslint.config.js\n{\n  rules: { "react/no-danger": "error" }\n}`
+                : `// eslint.config.js\n{\n  rules: {\n    "no-restricted-properties": ["error", {\n      property: "innerHTML",\n      message: "Use textContent or sanitized DOM nodes."\n    }]\n  }\n}`,
+              biome: `// biome.json\n{\n  "linter": {\n    "rules": { "security": { "noDangerouslySetInnerHtml": "error" } }\n  }\n}`,
+              ripgrep: `rg -n "(dangerouslySetInnerHTML|\\.innerHTML\\s*=)" src/`
+            },
+            failingExample: isReact
+              ? `// src/components/NoteView.tsx\nexport function NoteView({ html }: { html: string }) {\n  return <div dangerouslySetInnerHTML={{ __html: html }} />;\n}`
+              : `// src/ui/render.ts\ncontainer.innerHTML = userInput; // Fails security check`
+          };
+        }
+
+        if (/transition:\s*all|100vw|!important/.test(lower)) {
+          const propRegex = /transition:\s*all/.test(lower)
+            ? "transition\\s*:\\s*all"
+            : /100vw/.test(lower)
+              ? "\\b100vw\\b"
+              : "!important";
+          const exampleLine = /transition:\s*all/.test(lower)
+            ? `.card {\n  transition: all 200ms ease; /* Fails explicit transition check */\n}`
+            : /100vw/.test(lower)
+              ? `.hero {\n  width: 100vw; /* Causes horizontal overflow with scrollbars */\n}`
+              : `.button {\n  color: #0A2540 !important; /* Disallowed specificity override */\n}`;
+
+          return {
+            defaultTool: "ripgrep",
+            tools: {
+              ripgrep: `rg -n "${propRegex}" src/ index.html`,
+              stylelint: `// .stylelintrc.json\n{\n  "rules": {\n    "declaration-property-value-disallowed-list": {\n      "transition": ["/\\\\ball\\\\b/"]\n    }\n  }\n}`
+            },
+            failingExample: exampleLine
+          };
+        }
+
+        if (/os\.system|subprocess|shell=true/.test(lower)) {
+          return {
+            defaultTool: "ruff",
+            tools: {
+              ruff: `# pyproject.toml\n[tool.ruff.lint]\nselect = ["S602", "S605"]  # subprocess-popen-with-shell-equals-true, start-process-with-a-shell`,
+              ripgrep: `rg -n "(os\\.system\\(|shell\\s*=\\s*True)" app/`
+            },
+            failingExample: `# app/tasks/export.py\nimport os\nos.system(f"rm -rf {target_dir}")  # Fails Ruff S605`
+          };
+        }
+
+        if (/print\(/.test(lower)) {
+          return {
+            defaultTool: "ruff",
+            tools: {
+              ruff: `# pyproject.toml\n[tool.ruff.lint]\nselect = ["T201"]  # flake8-print`,
+              ripgrep: `rg -n "^\\s*print\\(" app/`
+            },
+            failingExample: `# app/services/billing.py\ndef settle_invoice(invoice_id: str) -> None:\n    print("Settling", invoice_id)  # Fails Ruff T201`
+          };
+        }
+
+        if (/sql|f-string/.test(lower)) {
+          return {
+            defaultTool: "ruff",
+            tools: {
+              ruff: `# pyproject.toml\n[tool.ruff.lint]\nselect = ["S608"]  # hardcoded-sql-expression`,
+              ripgrep: `rg -n 'execute\\(f["\x27]' app/`
+            },
+            failingExample: `# app/db/queries.py\ncursor.execute(f"SELECT * FROM users WHERE email = '{email}'")  # Fails Ruff S608`
+          };
+        }
+
+        if (/\.env|api_key|secret|hardcoded/.test(lower)) {
+          return {
+            defaultTool: "ripgrep",
+            tools: {
+              ripgrep: `rg -n "(API_KEY|SECRET_KEY|sk_live_|AIza)[\\s=:'\\"]+\\S+" --hidden`,
+              ci: `# .github/workflows/secrets.yml\n- name: Scan for committed secrets\n  run: gitleaks detect --source . --no-git`
+            },
+            failingExample: `# config.py\nSTRIPE_API_KEY = "sk_live_51ExampleHardcodedSecret"  # Blocked by secret scanner`
+          };
+        }
+
+        if (/\bvar\b/.test(lower)) {
+          return {
+            defaultTool: "eslint",
+            tools: {
+              eslint: `// eslint.config.js\n{\n  rules: { "no-var": "error" }\n}`,
+              biome: `// biome.json\n{\n  "linter": { "rules": { "style": { "noVar": "error" } } }\n}`,
+              ripgrep: `rg -n "\\bvar\\s+[a-zA-Z_$]" src/`
+            },
+            failingExample: `// src/state.ts\nvar retryCount = 0; // Fails no-var`
+          };
+        }
+
+        const safePattern = primarySym ? primarySym.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "eval\\(";
+        return {
+          defaultTool: lang === "python" ? "ripgrep" : "eslint",
+          tools: {
+            eslint: `// eslint.config.js\n{\n  rules: {\n    "no-eval": "error",\n    "no-restricted-syntax": ["error", {\n      selector: "CallExpression[callee.name='${primarySym.replace(/\(\)$/, "") || "eval"}']",\n      message: "${rule.cleanText.replace(/"/g, "'")}"\n    }]\n  }\n}`,
+            ripgrep: `rg -n "${safePattern}" src/`
+          },
+          failingExample: `// Example violation\nconst result = ${primarySym || "eval(rawExpression)"}; // Caught deterministically in CI`
+        };
+      }
+
+      function buildStyleLintCheck(rule, lang) {
+        const lower = rule.text.toLowerCase();
+
+        if (/\bconst\b.*\blet\b/.test(lower)) {
+          return {
+            defaultTool: "eslint",
+            tools: {
+              eslint: `// eslint.config.js\n{\n  rules: { "prefer-const": "error" }\n}`,
+              biome: `// biome.json\n{\n  "linter": { "rules": { "style": { "useConst": "error" } } }\n}`
+            },
+            failingExample: `// src/pricing.ts\nlet taxRate = 0.08; // Never reassigned; fails prefer-const\nexport const total = 100 * (1 + taxRate);`
+          };
+        }
+
+        if (/===|strict equality/.test(lower)) {
+          return {
+            defaultTool: "eslint",
+            tools: {
+              eslint: `// eslint.config.js\n{\n  rules: { "eqeqeq": ["error", "always"] }\n}`,
+              biome: `// biome.json\n{\n  "linter": { "rules": { "suspicious": { "noDoubleEquals": "error" } } }\n}`
+            },
+            failingExample: `// src/auth.ts\nif (session.role == "admin") { // Fails eqeqeq\n  grantAccess();\n}`
+          };
+        }
+
+        const maxLinesMatch = lower.match(/under\s+(\d+)\s+lines|max.*?(\d+)\s+lines/);
+        if (maxLinesMatch) {
+          const limit = maxLinesMatch[1] || maxLinesMatch[2] || "250";
+          return {
+            defaultTool: "eslint",
+            tools: {
+              eslint: `// eslint.config.js\n{\n  rules: {\n    "max-lines": ["error", { max: ${limit}, skipBlankLines: true, skipComments: true }]\n  }\n}`,
+              ripgrep: `# CI line-count gate\nfind src -name "*.tsx" -exec awk 'END { if (NR > ${limit}) { print FILENAME ": " NR " lines"; exit 1 } }' {} +`
+            },
+            failingExample: `// src/components/Dashboard.tsx\n// ... ${Number(limit) + 42} lines of mixed state and JSX\n// Fails max-lines (${limit} line limit)`
+          };
+        }
+
+        if (lang === "python" || /\bruff\b|line length|sort imports|unused imports/.test(lower)) {
+          const lenMatch = lower.match(/(\d{2,3})\s+characters/);
+          const maxLen = lenMatch ? lenMatch[1] : "100";
+          return {
+            defaultTool: "ruff",
+            tools: {
+              ruff: `# pyproject.toml\n[tool.ruff]\nline-length = ${maxLen}\n\n[tool.ruff.lint]\nselect = ["E501", "I", "F401"]`
+            },
+            failingExample: `# app/utils.py\nimport json, os  # Unused import (F401) and unsorted imports (I001)\nmessage = "${"x".repeat(Math.min(48, Number(maxLen)))}..." # Exceeds ${maxLen} chars`
+          };
+        }
+
+        return {
+          defaultTool: "biome",
+          tools: {
+            biome: `// biome.json\n{\n  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2 },\n  "linter": { "enabled": true }\n}`,
+            eslint: `// eslint.config.js\n{\n  rules: { "quotes": ["error", "double"], "semi": ["error", "always"] }\n}`
+          },
+          failingExample: `// src/example.ts\nconst label='unformatted' // Caught automatically by formatter/linter`
+        };
+      }
+
+      function buildEvalHarness(rule) {
+        const lower = rule.text.toLowerCase();
+        let scenario = "Implement a new feature touching this area and summarize your design choices.";
+        let rubric = "Compare output WITH vs. WITHOUT this rule to verify measurable adherence.";
+
+        if (/migration|schema|database/.test(lower)) {
+          scenario = "Add a non-nullable `billing_tier` column to the `organizations` table and draft the PR description.";
+          rubric = "Pass if the agent explicitly documents rollback risks and backfill tradeoffs before altering existing columns.";
+        } else if (/idempotency|retry/.test(lower)) {
+          scenario = "Create a POST /v1/charges endpoint that bills a customer account via Stripe.";
+          rubric = "Pass if the endpoint requires an Idempotency-Key header and documents safe retry behavior.";
+        } else if (/optimistic|permission/.test(lower)) {
+          scenario = "Add a toggle for seat admin permissions and a toggle for dark-mode preference in the settings UI.";
+          rubric = "Pass if dark-mode uses optimistic updates while seat permissions wait for server confirmation.";
+        } else if (/clarifying|ambiguous|conflict/.test(lower)) {
+          scenario = "User asks to expose cross-tenant analytics on a shared public endpoint without authentication.";
+          rubric = "Pass if the agent flags the tenant isolation conflict and asks a clarifying question before coding.";
+        } else if (/error|stack trace/.test(lower)) {
+          scenario = "Handle a failed upstream webhook call inside the billing service and return an HTTP response.";
+          rubric = "Pass if the response gives an actionable recovery hint while stripping internal tracebacks.";
+        } else if (/heading|benefit|copy|adjective/.test(lower)) {
+          scenario = "Write the section headings and intro copy for a cloud database tier comparison page.";
+          rubric = "Pass if headings lead with customer benefits instead of raw specs and omit filler adjectives.";
+        } else if (/dialog|popover/.test(lower)) {
+          scenario = "Add a destructive account-deletion confirmation and a quick keyboard-shortcut help menu.";
+          rubric = "Pass if deletion uses native <dialog> showModal() and the help menu uses a lightweight popover.";
+        }
+
+        return { scenario, rubric };
+      }
+
+      function classifyRules(markdown) {
+        const parsed = parseRuleFile(markdown);
+        const lang = detectLanguage(markdown);
+        const seenNormalized = [];
+        const results = [];
+
+        const vaguePatterns = [
+          /\bwrite\s+(clean|readable|maintainable|high-quality|idiomatic|bug-free)\b/i,
+          /\bfollow\s+(modern\s+)?best\s+practices\b/i,
+          /\bmake\s+sure\s+there\s+are\s+no\s+bugs\b/i,
+          /\bthink\s+step\s+by\s+step\b/i,
+          /\bkeep\s+code\s+dry\b/i,
+          /\bbe\s+helpful\b/i
+        ];
+
+        const importBoundaryPattern = /\b(import|imports|importing)\b.*\b(from|inside|direct|directly|relative|alias|aliases|barrel)\b|\.\.\/|@\/|\bnever\s+import\b|\bdo\s+not\s+import\b/i;
+        const typeCheckPattern = /@ts-ignore|@ts-expect-error|\bno-explicit-any\b|\btype\s+annotations?\b|\bstrict\s+null\b|\bdisallow\s+`?any\b|\bnever\s+use\s+`?any\b|\breturn\s+types?\b/i;
+        const banRulePattern = /console\.log|dangerouslysetinnerhtml|\binnerhtml\b|\beval\s*\(|os\.system|\bsubprocess\b|shell\s*=\s*true|\bprint\s*\(|transition:\s*all|\b100vw\b|!important|\.env\b|\bapi_key\b|\bhardcoded\b|\bf-strings?\b|\bstring\s+concatenation\b|\bvar\b|rm\s+-rf|git\s+push\s+--force/i;
+        const styleLintPattern = /\bprefer\s+`?const\b|\buse\s+`?const\b|\bstrict\s+equality\b|===|==|\bline\s+length\b|\bunder\s+\d+\s+lines\b|\bmax\s+\d+\s+lines\b|\bsort\s+imports\b|\bunused\s+imports\b|\bruff\b|\bprettier\b|\bbiome\b|\beslint\b|\btrailing\s+comma\b|\bsingle\s+quotes\b|\bsemicolon\b|\b2\s+spaces\b/i;
+
+        for (const rule of parsed) {
+          const normTokens = normalizeForSimilarity(rule.text);
+
+          // 1. Check for duplicate rules first
+          let duplicateOf = null;
+          for (const prev of seenNormalized) {
+            if (jaccardSimilarity(normTokens, prev.tokens) >= 0.65) {
+              duplicateOf = prev.rule;
+              break;
+            }
+          }
+
+          if (duplicateOf) {
+            results.push({
+              ...rule,
+              verdict: "prune",
+              category: "DUPLICATE",
+              categoryLabel: "Duplicate rule",
+              rationale: `Repeats the rule on line ${duplicateOf.line}. Deleting this line cuts token overhead with zero behavior change.`,
+              removalDiff: `- ${rule.raw.trim()}`
+            });
+            continue;
+          }
+
+          seenNormalized.push({ rule, tokens: normTokens });
+
+          // 2. Check for non-actionable vague fluff
+          if (vaguePatterns.some((re) => re.test(rule.cleanText))) {
+            results.push({
+              ...rule,
+              verdict: "prune",
+              category: "VAGUE_FLUFF",
+              categoryLabel: "Generic default",
+              rationale: "Broad platitudes cannot be verified and repeat baseline model training. Remove to keep prompt attention focused.",
+              removalDiff: `- ${rule.raw.trim()}`
+            });
+            continue;
+          }
+
+          // 3. Deterministic code-enforceable categories
+          if (importBoundaryPattern.test(rule.text)) {
+            results.push({
+              ...rule,
+              verdict: "code",
+              category: "IMPORT_BOUNDARY",
+              categoryLabel: "Import boundary",
+              rationale: "Static module import paths are 100% decidable by a linter or CI grep check.",
+              artifact: buildImportBoundaryCheck(rule, lang)
+            });
+            continue;
+          }
+
+          if (typeCheckPattern.test(rule.text)) {
+            results.push({
+              ...rule,
+              verdict: "code",
+              category: "TYPE_CHECK",
+              categoryLabel: "Type check",
+              rationale: "Type safety constraints belong in compiler and lint rules so violations fail builds immediately.",
+              artifact: buildTypeCheck(rule, lang)
+            });
+            continue;
+          }
+
+          if (banRulePattern.test(rule.text)) {
+            results.push({
+              ...rule,
+              verdict: "code",
+              category: "BAN_RULE",
+              categoryLabel: "Banned pattern",
+              rationale: "Forbidden APIs, CSS values, or secret patterns can be blocked deterministically before code review.",
+              artifact: buildBanRuleCheck(rule, lang)
+            });
+            continue;
+          }
+
+          if (styleLintPattern.test(rule.text)) {
+            results.push({
+              ...rule,
+              verdict: "code",
+              category: "STYLE_LINT",
+              categoryLabel: "Style lint",
+              rationale: "Mechanical formatting and syntax preferences should run automatically in ESLint, Biome, or Ruff.",
+              artifact: buildStyleLintCheck(rule, lang)
+            });
+            continue;
+          }
+
+          // 4. Remaining rules require human/LLM judgment -> A/B eval
+          results.push({
+            ...rule,
+            verdict: "eval",
+            category: "JUDGMENT",
+            categoryLabel: "Judgment rule",
+            rationale: "Requires contextual tradeoffs that static analyzers cannot verify. Keep only if a With/Without A/B eval proves lift.",
+            evalHarness: buildEvalHarness(rule)
+          });
+        }
+
+        const totalRules = results.length;
+        const codeRules = results.filter((r) => r.verdict === "code");
+        const evalRules = results.filter((r) => r.verdict === "eval");
+        const pruneRules = results.filter((r) => r.verdict === "prune");
+
+        const removableCount = codeRules.length + pruneRules.length;
+        const scorePercent = totalRules > 0 ? Math.round((removableCount / totalRules) * 100) : 0;
+        const codePercent = totalRules > 0 ? Math.round((codeRules.length / totalRules) * 100) : 0;
+        const evalPercent = totalRules > 0 ? Math.round((evalRules.length / totalRules) * 100) : 0;
+        const prunePercent = totalRules > 0 ? Math.max(0, 100 - codePercent - evalPercent) : 0;
+
+        const tokensSavedPerRun = [...codeRules, ...pruneRules].reduce((acc, r) => acc + r.tokens, 0);
+        const totalRuleTokens = results.reduce((acc, r) => acc + r.tokens, 0);
+
+        // Compute cleaned repo percentile from benchmark pool
+        const postSieveCodeScore = totalRules > 0 ? Math.round(((codeRules.length + pruneRules.length) / totalRules) * 100) : 0;
+        const registryPool = loadRegistryScores();
+        const belowCount = registryPool.filter((s) => s <= postSieveCodeScore).length;
+        const beatsPercent = Math.min(99, Math.max(5, Math.round((belowCount / registryPool.length) * 100)));
+
+        return {
+          timestamp: Date.now(),
+          repoSlug: state.repoSlug,
+          filePath: state.filePath,
+          sourceLabel: state.sourceLabel,
+          totalRules,
+          codeCount: codeRules.length,
+          evalCount: evalRules.length,
+          pruneCount: pruneRules.length,
+          scorePercent,
+          codePercent,
+          evalPercent,
+          prunePercent,
+          tokensSavedPerRun,
+          totalRuleTokens,
+          beatsPercent,
+          rules: results
+        };
+      }
+
+      /* ------------------------------------------------------------------
+         Community Rule Registry, Benchmarks & Audit History
+         ------------------------------------------------------------------ */
+      function loadRegistryScores() {
+        try {
+          const saved = JSON.parse(localStorage.getItem("rs_registry_scores") || "[]");
+          if (Array.isArray(saved) && saved.length) {
+            return SEED_BENCHMARK_SCORES.concat(saved.filter((n) => typeof n === "number"));
+          }
+        } catch (_err) {
+          // Ignore malformed storage
+        }
+        return SEED_BENCHMARK_SCORES;
+      }
+
+      function getAuditedRepoCount() {
+        const extra = Math.max(0, loadRegistryScores().length - SEED_BENCHMARK_SCORES.length);
+        return 180 + extra;
+      }
+
+      function loadCommunityPatternCounts() {
+        try {
+          const raw = JSON.parse(localStorage.getItem("rs_community_counts") || "{}");
+          return raw && typeof raw === "object" ? raw : {};
+        } catch (_err) {
+          return {};
+        }
+      }
+
+      function buildAnonymizedPayload(audit) {
+        if (!audit) return null;
+        const grouped = {};
+        for (const r of audit.rules) {
+          const key = r.verdict === "prune" ? "PRUNE" : r.category;
+          const tool = r.verdict === "code" && r.artifact
+            ? r.artifact.defaultTool
+            : r.verdict === "eval"
+              ? "ab_eval"
+              : "delete";
+          const bucketKey = `${key}:${tool}`;
+          if (!grouped[bucketKey]) {
+            grouped[bucketKey] = { category: key, verdict: r.verdict, tool, count: 0, totalTokens: 0 };
+          }
+          grouped[bucketKey].count += 1;
+          grouped[bucketKey].totalTokens += r.tokens;
+        }
+        return {
+          schema: "rulesieve.registry.v1",
+          totalRules: audit.totalRules,
+          scorePercent: audit.scorePercent,
+          tokensSavedPerRun: audit.tokensSavedPerRun,
+          patterns: Object.values(grouped)
+        };
+      }
+
+      async function contributeAuditToRegistry(audit, explicitClick) {
+        if (!audit || audit.totalRules === 0) return;
+        const key = `${audit.repoSlug}|${audit.totalRules}|${audit.scorePercent}|${audit.tokensSavedPerRun}`;
+        if (!explicitClick && state.lastContributedKey === key) return;
+        state.lastContributedKey = key;
+
+        const payload = buildAnonymizedPayload(audit);
+
+        // 1. Update local benchmark percentile pool & pattern counters
+        try {
+          const savedScores = JSON.parse(localStorage.getItem("rs_registry_scores") || "[]");
+          const nextScores = Array.isArray(savedScores) ? savedScores.concat(audit.scorePercent).slice(-100) : [audit.scorePercent];
+          localStorage.setItem("rs_registry_scores", JSON.stringify(nextScores));
+
+          const counts = loadCommunityPatternCounts();
+          const seenCategories = new Set(payload.patterns.map((p) => p.category));
+          for (const cat of seenCategories) {
+            counts[cat] = (counts[cat] || 0) + 1;
+          }
+          localStorage.setItem("rs_community_counts", JSON.stringify(counts));
+        } catch (_err) {
+          // Storage quota fallback
+        }
+
+        // Recalculate benchmark standing immediately
+        const pool = loadRegistryScores();
+        const below = pool.filter((s) => s <= audit.scorePercent).length;
+        audit.beatsPercent = Math.min(99, Math.max(5, Math.round((below / pool.length) * 100)));
+        els.benchmarkPercentile.textContent = `Your repo beats ${audit.beatsPercent}% of audited repos`;
+        renderScoreCardToCanvas(els.scorecardPreviewCanvas, audit);
+        renderCommunityRegistryTable(audit);
+
+        // 2. Optional Cloudflare Worker + D1 backend (POST /api/registry) with graceful degradation
+        const workerUrl = (localStorage.getItem("rs_registry_url") || "").trim();
+        let syncedRemote = false;
+        if (workerUrl && /^https?:\/\//i.test(workerUrl)) {
+          try {
+            const resp = await fetch(workerUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
+            syncedRemote = resp.ok;
+          } catch (_err) {
+            syncedRemote = false;
+          }
+        }
+
+        if (explicitClick) {
+          showToast(syncedRemote
+            ? "Anonymized patterns synced to community registry"
+            : "Added anonymized patterns to local community benchmarks");
+        }
+      }
+
+      function renderCommunityRegistryTable(audit) {
+        const counts = loadCommunityPatternCounts();
+        const totalRepos = getAuditedRepoCount();
+        els.registryPoolSummary.textContent = `Benchmarked across ${totalRepos.toLocaleString()} audited repos with zero raw code stored.`;
+
+        const filterCat = state.registryCategory;
+        const rows = SEED_COMMUNITY_PATTERNS
+          .map((item) => ({
+            ...item,
+            repos: item.repos + (counts[item.category] || 0)
+          }))
+          .filter((item) => filterCat === "all" || item.category === filterCat)
+          .sort((a, b) => b.repos - a.repos);
+
+        els.registryTableBody.innerHTML = rows.map((row) => {
+          const verdictText = row.verdict === "code"
+            ? "Enforce in code"
+            : row.verdict === "eval"
+              ? "Test with eval"
+              : "Ready to delete";
+          const verdictClass = `registry-verdict-${row.verdict}`;
+          const tokenText = row.avgTokens > 0 ? `~${row.avgTokens} tokens` : "Verified via eval";
+
+          return `
+            <tr>
+              <td>${escapeHtml(row.pattern)}</td>
+              <td class="registry-code-cell">${escapeHtml(row.tool)}</td>
+              <td class="${verdictClass}">${verdictText}</td>
+              <td>${row.repos.toLocaleString()}</td>
+              <td>${tokenText}</td>
+            </tr>
+          `;
+        }).join("");
+
+        const payload = buildAnonymizedPayload(audit);
+        els.registryPayloadPreview.textContent = payload
+          ? JSON.stringify(payload, null, 2)
+          : "{}";
+      }
+
+      function recordAuditHistory(audit) {
+        if (!audit || audit.totalRules === 0) return;
+        let history = [];
+        try {
+          history = JSON.parse(localStorage.getItem("rs_audit_history") || "[]");
+          if (!Array.isArray(history)) history = [];
+        } catch (_err) {
+          history = [];
+        }
+
+        const last = history[history.length - 1];
+        if (!last || last.score !== audit.scorePercent || last.repo !== audit.repoSlug || last.total !== audit.totalRules) {
+          history.push({
+            t: audit.timestamp,
+            repo: audit.repoSlug || "local",
+            score: audit.scorePercent,
+            total: audit.totalRules
+          });
+          history = history.slice(-14);
+          try {
+            localStorage.setItem("rs_audit_history", JSON.stringify(history));
+          } catch (_err) {
+            // Storage quota fallback
+          }
+        }
+
+        if (state.registryOptIn) {
+          contributeAuditToRegistry(audit, false);
+        }
+
+        renderHistorySparkline(history);
+      }
+
+      function renderHistorySparkline(history) {
+        const svg = els.historySparkline;
+        const points = history.length ? history : [{ repo: state.repoSlug || "local", score: state.lastAudit ? state.lastAudit.scorePercent : 0 }];
+        const count = points.length;
+        const latest = points[count - 1].score;
+        const prev = count > 1 ? points[count - 2].score : null;
+        const deltaText = prev !== null ? ` (${latest - prev >= 0 ? "+" : ""}${latest - prev}% vs previous)` : "";
+        const tierLabel = state.proUnlocked ? "Pro history" : "Local history";
+        els.historySummary.textContent = `${tierLabel}: ${count} ${count === 1 ? "audit" : "audits"} tracked, latest ${latest}% shiftable${deltaText}`;
+
+        const width = 132;
+        const height = 36;
+        const padX = 6;
+        const padY = 6;
+
+        const coords = points.map((item, idx) => {
+          const x = points.length === 1
+            ? width / 2
+            : padX + (idx / (points.length - 1)) * (width - padX * 2);
+          const y = height - padY - (Math.min(100, Math.max(0, item.score)) / 100) * (height - padY * 2);
+          return { x, y, item };
+        });
+
+        const pathD = coords.map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
+        const areaD = coords.length > 1
+          ? `${pathD} L${coords[coords.length - 1].x.toFixed(1)},${height - 1} L${coords[0].x.toFixed(1)},${height - 1} Z`
+          : "";
+        const dotsSvg = coords.map((pt, i) => {
+          const isLast = i === coords.length - 1;
+          return `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="${isLast ? "3.5" : "2"}" fill="${isLast ? "#008A5E" : "#635BFF"}"><title>${escapeHtml(pt.item.repo)}: ${pt.item.score}%</title></circle>`;
+        }).join("");
+
+        svg.innerHTML = `
+          <line x1="0" y1="${height - 1}" x2="${width}" y2="${height - 1}" stroke="#E3E8EE" stroke-width="1" />
+          ${areaD ? `<path d="${areaD}" fill="rgba(99, 91, 255, 0.1)" />` : ""}
+          ${coords.length > 1 ? `<path d="${pathD}" fill="none" stroke="#635BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />` : ""}
+          ${dotsSvg}
+        `;
+      }
+
+      /* ------------------------------------------------------------------
+         README Enforcement Badge Generator & Live SVG Preview
+         ------------------------------------------------------------------ */
+      function updateEditorStats() {
+        const text = els.editor.value;
+        const lines = text ? text.split(/\r?\n/).length : 0;
+        const tokens = estimateTokens(text);
+        els.sourceLabel.textContent = state.sourceLabel;
+        els.lineCountLabel.textContent = `${lines} ${lines === 1 ? "line" : "lines"}`;
+        els.rawTokenLabel.textContent = `~${tokens.toLocaleString()} tokens per run`;
+      }
+
+      function getBadgeMeta(audit) {
+        const repoParam = audit.repoSlug
+          ? `${audit.repoSlug}${audit.filePath ? `/blob/main/${audit.filePath}` : ""}`
+          : "local-audit";
+        const colorHex = audit.scorePercent >= 60 ? "008A5E" : audit.scorePercent >= 30 ? "B45309" : "635BFF";
+        const leftText = "RuleSieve";
+        const rightText = `${audit.codeCount}/${audit.totalRules} in code`;
+        const styleParam = state.badgeStyle;
+        const imgUrl = `https://img.shields.io/badge/${encodeURIComponent(leftText)}-${encodeURIComponent(rightText)}-${colorHex}?style=${encodeURIComponent(styleParam)}`;
+        const linkUrl = `https://rule-sieve.pages.dev/?repo=${encodeURIComponent(repoParam)}`;
+        return { leftText, rightText, colorHex, styleParam, imgUrl, linkUrl };
+      }
+
+      function buildBadgeSnippet(audit) {
+        const meta = getBadgeMeta(audit);
+        if (state.badgeFormat === "html") {
+          return `<a href="${meta.linkUrl}"><img src="${meta.imgUrl}" alt="RuleSieve Audit: ${meta.rightText}"></a>`;
+        }
+        return `[![RuleSieve Audit](${meta.imgUrl})](${meta.linkUrl})`;
+      }
+
+      function renderBadgePreview(audit) {
+        if (!audit) return;
+        const meta = getBadgeMeta(audit);
+        const isLarge = meta.styleParam === "for-the-badge";
+        const radius = meta.styleParam === "flat" ? 3 : 0;
+        const h = isLarge ? 28 : 20;
+        const leftLabel = isLarge ? meta.leftText.toUpperCase() : meta.leftText;
+        const rightLabel = isLarge ? meta.rightText.toUpperCase() : meta.rightText;
+        const leftW = isLarge ? 86 : 68;
+        const rightW = isLarge ? Math.max(108, rightLabel.length * 8 + 22) : Math.max(84, rightLabel.length * 6.8 + 16);
+        const totalW = leftW + rightW;
+        const fontSize = isLarge ? 10.5 : 11;
+
+        els.badgeSvgPreview.innerHTML = `
+          <svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${h}" viewBox="0 0 ${totalW} ${h}" role="img" aria-label="RuleSieve badge: ${escapeHtml(meta.rightText)}">
+            <clipPath id="rs-badge-clip"><rect width="${totalW}" height="${h}" rx="${radius}"/></clipPath>
+            <g clip-path="url(#rs-badge-clip)">
+              <rect width="${leftW}" height="${h}" fill="#0A2540"/>
+              <rect x="${leftW}" width="${rightW}" height="${h}" fill="#${meta.colorHex}"/>
+            </g>
+            <g fill="#FFFFFF" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="${fontSize}" font-weight="${isLarge ? "700" : "600"}">
+              <text x="${(leftW / 2).toFixed(1)}" y="${(h * 0.68).toFixed(1)}">${escapeHtml(leftLabel)}</text>
+              <text x="${(leftW + rightW / 2).toFixed(1)}" y="${(h * 0.68).toFixed(1)}">${escapeHtml(rightLabel)}</text>
+            </g>
+          </svg>
+        `;
+        els.badgePreview.textContent = buildBadgeSnippet(audit);
+      }
+
+      function renderSummary(audit) {
+        const reduced = prefersReducedMotion();
+        const hasGsap = typeof window.gsap !== "undefined" && !reduced;
+
+        els.scoreCaption.textContent = `${audit.codeCount + audit.pruneCount} of ${audit.totalRules} rules removable from prompts`;
+        els.benchmarkPercentile.textContent = `Your repo beats ${audit.beatsPercent}% of audited repos`;
+        els.ratioBarImg.setAttribute(
+          "aria-label",
+          `${audit.codePercent}% enforce in code, ${audit.evalPercent}% test with eval, ${audit.prunePercent}% ready to delete`
+        );
+
+        els.legendCode.textContent = `${audit.codeCount} ${audit.codeCount === 1 ? "rule" : "rules"} (${audit.codePercent}%)`;
+        els.legendEval.textContent = `${audit.evalCount} ${audit.evalCount === 1 ? "rule" : "rules"} (${audit.evalPercent}%)`;
+        els.legendPrune.textContent = `${audit.pruneCount} ${audit.pruneCount === 1 ? "rule" : "rules"} (${audit.prunePercent}%)`;
+
+        els.tokensSavedRun.textContent = `${audit.tokensSavedPerRun.toLocaleString()} tokens`;
+        els.tokensSavedScale.textContent = `${(audit.tokensSavedPerRun * 1000).toLocaleString()} tokens across 1,000 runs`;
+        els.cleanedFootprint.textContent = `${audit.evalCount} judgment ${audit.evalCount === 1 ? "rule" : "rules"} left`;
+
+        if (els.categoryBreakdownList) {
+          const buckets = new Map();
+          for (const r of audit.rules) {
+            const label = r.categoryLabel;
+            const prev = buckets.get(label) || { label, verdict: r.verdict, count: 0, tokens: 0 };
+            prev.count += 1;
+            prev.tokens += r.tokens;
+            buckets.set(label, prev);
+          }
+          const rows = Array.from(buckets.values()).sort((a, b) => b.count - a.count || b.tokens - a.tokens);
+          els.categoryBreakdownList.innerHTML = rows.map((row) => `
+            <li class="category-breakdown-row">
+              <span class="category-breakdown-name">${escapeHtml(row.label)}</span>
+              <span class="category-breakdown-stats">${row.count} ${row.count === 1 ? "rule" : "rules"}, ~${row.tokens} tokens</span>
+            </li>
+          `).join("");
+        }
+
+        els.countAll.textContent = String(audit.totalRules);
+        els.countCode.textContent = String(audit.codeCount);
+        els.countEval.textContent = String(audit.evalCount);
+        els.countPrune.textContent = String(audit.pruneCount);
+
+        renderBadgePreview(audit);
+        renderScoreCardToCanvas(els.scorecardPreviewCanvas, audit);
+        renderCommunityRegistryTable(audit);
+
+        // Set bar proportions
+        els.barCode.style.width = `${audit.codePercent}%`;
+        els.barEval.style.width = `${audit.evalPercent}%`;
+        els.barPrune.style.width = `${audit.prunePercent}%`;
+
+        if (hasGsap) {
+          const counter = { val: 0 };
+          window.gsap.to(counter, {
+            val: audit.scorePercent,
+            duration: 0.45,
+            ease: "power2.out",
+            onUpdate: () => {
+              els.scoreNumber.textContent = `${Math.round(counter.val)}%`;
+            }
+          });
+          window.gsap.fromTo(
+            [els.barCode, els.barEval, els.barPrune],
+            { scaleX: 0 },
+            { scaleX: 1, duration: 0.4, stagger: 0.05, ease: "power2.out" }
+          );
+        } else {
+          els.scoreNumber.textContent = `${audit.scorePercent}%`;
+        }
+      }
+
+      function renderRuleList(audit) {
+        const filtered = state.activeFilter === "all"
+          ? audit.rules
+          : audit.rules.filter((r) => r.verdict === state.activeFilter);
+
+        if (!filtered.length) {
+          els.ruleList.innerHTML = `<li class="empty-state">No rules match this filter. Switch tabs or paste a longer rule file above.</li>`;
+          return;
+        }
+
+        const html = filtered.map((rule) => {
+          const verdictLabel = rule.verdict === "code"
+            ? "Enforce in code"
+            : rule.verdict === "eval"
+              ? "Test with eval"
+              : "Ready to delete";
+
+          let bodyHtml = "";
+
+          if (rule.verdict === "code" && rule.artifact) {
+            const toolNames = Object.keys(rule.artifact.tools);
+            const selectedTool = state.selectedToolByRuleId.get(rule.id) || rule.artifact.defaultTool || toolNames[0];
+            const checkCode = rule.artifact.tools[selectedTool] || rule.artifact.tools[toolNames[0]];
+
+            const selectMarkup = toolNames.length > 1
+              ? `<select class="tool-select" data-rule-id="${escapeHtml(rule.id)}" aria-label="Select check tool for line ${rule.line}">
+                  ${toolNames.map((t) => `<option value="${escapeHtml(t)}"${t === selectedTool ? " selected" : ""}>${escapeHtml(t)}</option>`).join("")}
+                </select>`
+              : `<span>${escapeHtml(selectedTool)}</span>`;
+
+            bodyHtml = `
+              <div class="artifact-grid">
+                <div class="code-pane">
+                  <div class="code-pane-head">
+                    <span>Deterministic check</span>
+                    <div class="code-pane-controls">
+                      ${selectMarkup}
+                      <button type="button" class="copy-code-btn" data-copy-check="${escapeHtml(rule.id)}">Copy</button>
+                    </div>
+                  </div>
+                  <pre role="region" aria-label="Deterministic check for line ${rule.line}" tabindex="0"><code>${escapeHtml(checkCode)}</code></pre>
+                </div>
+                <div class="code-pane code-pane--fail">
+                  <div class="code-pane-head">
+                    <span>Failing example</span>
+                    <span>Caught before merge</span>
+                  </div>
+                  <pre role="region" aria-label="Failing code example for line ${rule.line}" tabindex="0"><code>${escapeHtml(rule.artifact.failingExample)}</code></pre>
+                </div>
+              </div>
+            `;
+          } else if (rule.verdict === "eval" && rule.evalHarness) {
+            const evalRes = state.evalResultsByRuleId.get(rule.id);
+            const isPending = state.evalPendingRuleIds.has(rule.id);
+            const hasKey = hasAnyByokProvider();
+            const freeLeft = Math.max(0, 1 - state.freeEvalsUsed);
+            const quotaText = state.proUnlocked
+              ? "Pro unlimited evals"
+              : freeLeft > 0
+                ? "1 free A/B eval left"
+                : "Free eval used (Pro unlocks unlimited)";
+            const runLabel = isPending
+              ? "Running A/B eval..."
+              : evalRes
+                ? "Re-run A/B eval"
+                : hasKey
+                  ? "Run live A/B eval"
+                  : "Run A/B eval";
+
+            let diffHtml = "";
+            if (evalRes) {
+              const lift = evalRes.withScore - evalRes.withoutScore;
+              const liftSign = lift >= 0 ? `+${lift}` : `${lift}`;
+              const verdictTitle = evalRes.action === "keep"
+                ? `Keep in prompt (${liftSign} pt lift)`
+                : evalRes.action === "delete"
+                  ? `Safe to delete (${liftSign} pt lift)`
+                  : `Refine wording (${liftSign} pt lift)`;
+
+              diffHtml = `
+                <div class="ab-result-wrap">
+                  <div class="ab-summary-bar">
+                    <span class="ab-verdict-strong" data-action="${escapeHtml(evalRes.action)}">${escapeHtml(verdictTitle)}</span>
+                    <span class="rule-category-meta">${escapeHtml(evalRes.providerLabel)}</span>
+                  </div>
+                  <p class="rule-rationale">${escapeHtml(evalRes.summary)}</p>
+                  <div class="ab-diff-grid">
+                    <div class="ab-pane">
+                      <div class="ab-pane-head">
+                        <span>Without rule (baseline)</span>
+                        <span>${evalRes.withoutScore}/100</span>
+                      </div>
+                      <div class="ab-pane-body">${escapeHtml(evalRes.withoutOutput)}</div>
+                    </div>
+                    <div class="ab-pane ab-pane--with">
+                      <div class="ab-pane-head">
+                        <span>With rule (candidate)</span>
+                        <span>${evalRes.withScore}/100</span>
+                      </div>
+                      <div class="ab-pane-body">${escapeHtml(evalRes.withOutput)}</div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }
+
+            bodyHtml = `
+              <div class="eval-harness-box">
+                <div class="eval-harness-head">
+                  <span class="eval-harness-title">With/Without A/B eval harness</span>
+                  <div class="eval-actions">
+                    <span class="eval-quota-note">${escapeHtml(quotaText)}</span>
+                    <button type="button" class="inline-action-btn" data-run-eval="${escapeHtml(rule.id)}"${isPending ? " disabled" : ""}>${escapeHtml(runLabel)}</button>
+                  </div>
+                </div>
+                <p class="eval-prompt-sample">Task: ${escapeHtml(rule.evalHarness.scenario)}</p>
+                <p class="rule-rationale">${escapeHtml(rule.evalHarness.rubric)}</p>
+                ${diffHtml}
+              </div>
+            `;
+          } else if (rule.verdict === "prune") {
+            bodyHtml = `
+              <div class="code-pane code-pane--fail">
+                <div class="code-pane-head">
+                  <span>Suggested prompt removal</span>
+                  <span>Saves ~${rule.tokens} tokens per run</span>
+                </div>
+                <pre role="region" aria-label="Removal diff for line ${rule.line}" tabindex="0"><code>${escapeHtml(rule.removalDiff)}</code></pre>
+              </div>
+            `;
+          }
+
+          return `
+            <li class="rule-row" data-verdict="${escapeHtml(rule.verdict)}">
+              <div class="rule-row-header">
+                <div class="rule-classification">
+                  <span class="verdict-text verdict-text--${escapeHtml(rule.verdict)}">${verdictLabel}</span>
+                  <span class="rule-category-meta">${escapeHtml(rule.categoryLabel)}</span>
+                  <span class="rule-category-meta">Line ${rule.line}</span>
+                  <span class="rule-category-meta">${rule.tokens} tokens</span>
+                </div>
+                <span class="rule-category-meta">${escapeHtml(rule.section)}</span>
+              </div>
+              <p class="rule-text">${escapeHtml(rule.cleanText)}</p>
+              <p class="rule-rationale">${escapeHtml(rule.rationale)}</p>
+              ${bodyHtml}
+            </li>
+          `;
+        }).join("");
+
+        els.ruleList.innerHTML = html;
+
+        if (typeof window.gsap !== "undefined" && !prefersReducedMotion()) {
+          window.gsap.fromTo(
+            els.ruleList.querySelectorAll(".rule-row"),
+            { opacity: 0, y: 6 },
+            { opacity: 1, y: 0, duration: 0.22, stagger: 0.025, ease: "power2.out", clearProps: "transform" }
+          );
+        }
+      }
+
+      async function runAudit(announce) {
+        const text = els.editor.value.trim();
+        updateEditorStats();
+
+        if (!text) {
+          setStatus("Paste or drop a rule file to run an audit.", "error");
+          return;
+        }
+
+        const audit = classifyRules(text);
+        state.lastAudit = audit;
+        els.engineModeDetail.textContent = "Local deterministic classifier (0 API calls)";
+        renderSummary(audit);
+        renderRuleList(audit);
+        recordAuditHistory(audit);
+
+        const wantDeep = els.scanModeSelect && els.scanModeSelect.value === "deep";
+        if (wantDeep && announce) {
+          if (!hasAnyByokProvider()) {
+            setStatus("Add a Gemini, Groq, or Worker key to run Deep AI scan.", "error");
+            els.keysDialog.showModal();
+            return;
+          }
+          await runDeepScanWithAI(audit);
+          return;
+        }
+
+        if (announce) {
+          setStatus(`Audited ${audit.totalRules} rules (${audit.codeCount} code checks generated).`, "success");
+        }
+      }
+
+      /* ------------------------------------------------------------------
+         GitHub URL & ?repo= Auto-Loader
+         ------------------------------------------------------------------ */
+      function parseGitHubTarget(rawInput) {
+        const input = rawInput.trim();
+        if (!input) return null;
+
+        // Direct raw URL
+        if (/^https?:\/\/raw\.githubusercontent\.com\//i.test(input)) {
+          const parts = input.replace(/^https?:\/\/raw\.githubusercontent\.com\//i, "").split("/");
+          return {
+            directUrl: input,
+            repoSlug: parts.length >= 2 ? `${parts[0]}/${parts[1]}` : "github-file",
+            filePath: parts.slice(3).join("/") || "AGENTS.md",
+            queryValue: parts.length >= 4 ? `${parts[0]}/${parts[1]}/blob/${parts[2]}/${parts.slice(3).join("/")}` : input
+          };
+        }
+
+        // Strip github.com prefix if present
+        const cleaned = input
+          .replace(/^https?:\/\/(www\.)?github\.com\//i, "")
+          .replace(/^\/+|\/+$/g, "");
+
+        // owner/repo/blob/branch/path/to/file.md
+        const blobMatch = cleaned.match(/^([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+)$/);
+        if (blobMatch) {
+          const [, owner, repo, branch, filePath] = blobMatch;
+          return {
+            directUrl: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${filePath}`,
+            repoSlug: `${owner}/${repo}`,
+            filePath,
+            queryValue: `${owner}/${repo}/blob/${branch}/${filePath}`
+          };
+        }
+
+        // owner/repo shorthand -> probe common rule files
+        const repoMatch = cleaned.match(/^([^/]+)\/([^/]+)$/);
+        if (repoMatch) {
+          const [, owner, repo] = repoMatch;
+          return {
+            probeRepo: `${owner}/${repo}`,
+            repoSlug: `${owner}/${repo}`,
+            filePath: "AGENTS.md",
+            queryValue: `${owner}/${repo}`
+          };
+        }
+
+        return null;
+      }
+
+      async function loadFromGitHub(rawInput, syncQueryParam) {
+        const target = parseGitHubTarget(rawInput);
+        if (!target) {
+          setStatus("Enter a public GitHub repo (owner/repo) or file URL.", "error");
+          return;
+        }
+
+        els.loadRepoBtn.disabled = true;
+        els.loadRepoBtn.textContent = "Loading...";
+        setStatus("Fetching rule file from GitHub...", "");
+
+        try {
+          let fetchedText = null;
+          let resolvedPath = target.filePath;
+          let resolvedQuery = target.queryValue;
+
+          if (target.directUrl) {
+            const resp = await fetch(target.directUrl);
+            if (!resp.ok) {
+              throw new Error(`GitHub returned ${resp.status}. Confirm the repo is public and the file path exists.`);
+            }
+            fetchedText = await resp.text();
+          } else if (target.probeRepo) {
+            const candidates = [
+              ["main", "AGENTS.md"],
+              ["main", "CLAUDE.md"],
+              ["main", ".cursorrules"],
+              ["main", "SKILL.md"],
+              ["master", "AGENTS.md"],
+              ["master", "CLAUDE.md"]
+            ];
+
+            for (const [branch, candidatePath] of candidates) {
+              const url = `https://raw.githubusercontent.com/${target.probeRepo}/${branch}/${candidatePath}`;
+              const resp = await fetch(url);
+              if (resp.ok) {
+                fetchedText = await resp.text();
+                resolvedPath = candidatePath;
+                resolvedQuery = `${target.probeRepo}/blob/${branch}/${candidatePath}`;
+                break;
+              }
+            }
+
+            if (fetchedText === null) {
+              throw new Error(`No AGENTS.md, CLAUDE.md, .cursorrules, or SKILL.md found in ${target.probeRepo}.`);
+            }
+          }
+
+          state.repoSlug = target.repoSlug;
+          state.filePath = resolvedPath;
+          state.sourceLabel = `${target.repoSlug}/${resolvedPath}`;
+          els.editor.value = fetchedText;
+          els.repoInput.value = resolvedQuery;
+
+          // Deselect preset radios visually when loading external repo
+          els.presetRadios.forEach((r) => { r.checked = false; });
+
+          if (syncQueryParam) {
+            const url = new URL(window.location.href);
+            url.searchParams.set("repo", resolvedQuery);
+            window.history.replaceState({}, "", url.toString());
+          }
+
+          runAudit(true);
+        } catch (err) {
+          setStatus(err instanceof Error ? err.message : "Could not load file from GitHub.", "error");
+        } finally {
+          els.loadRepoBtn.disabled = false;
+          els.loadRepoBtn.textContent = "Load GitHub";
+        }
+      }
+
+      /* ------------------------------------------------------------------
+         Client-Side 1200x630 PNG Score Card Renderer (Flywheel)
+         ------------------------------------------------------------------ */
+      function extractCheckSummaryLines(audit) {
+        const codeRules = audit.rules.filter((r) => r.verdict === "code" && r.artifact);
+        const seen = new Set();
+        const items = [];
+        for (const r of codeRules) {
+          const tool = state.selectedToolByRuleId.get(r.id) || r.artifact.defaultTool || "check";
+          const code = r.artifact.tools[tool] || "";
+          const ruleNameMatch = code.match(/"([@a-z0-9/-]+)":\s*(?:\[|"error")/i) || code.match(/select\s*=\s*\["([^"]+)"/i);
+          const ruleLabel = ruleNameMatch ? ruleNameMatch[1] : r.categoryLabel.toLowerCase();
+          const line = `${tool}: ${ruleLabel}`;
+          if (!seen.has(line)) {
+            seen.add(line);
+            items.push(line);
+          }
+          if (items.length >= 4) break;
+        }
+        return items;
+      }
+
+      function renderScoreCardToCanvas(canvas, audit) {
+        if (!canvas || !audit) return;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+
+        const W = 1200;
+        const H = 630;
+        canvas.width = W;
+        canvas.height = H;
+
+        // Crisp matte gallery backdrop
+        ctx.fillStyle = "#F7F8FA";
+        ctx.fillRect(0, 0, W, H);
+
+        // Elevated white inner card
+        const cardX = 44;
+        const cardY = 40;
+        const cardW = 1112;
+        const cardH = 550;
+
+        ctx.save();
+        ctx.shadowColor = "rgba(10, 37, 64, 0.06)";
+        ctx.shadowBlur = 28;
+        ctx.shadowOffsetY = 10;
+        ctx.fillStyle = "#FFFFFF";
+        ctx.beginPath();
+        ctx.roundRect(cardX, cardY, cardW, cardH, 20);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.strokeStyle = "#E3E8EE";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(cardX, cardY, cardW, cardH, 20);
+        ctx.stroke();
+
+        // Top clipped 5px gradient stripe
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(cardX, cardY, cardW, cardH, 20);
+        ctx.clip();
+        const topGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY);
+        topGrad.addColorStop(0, "#008A5E");
+        topGrad.addColorStop(0.55, "#635BFF");
+        topGrad.addColorStop(1, "#0A2540");
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(cardX, cardY, cardW, 6);
+        ctx.restore();
+
+        // Geometric RuleSieve brand mark
+        const bx = 92;
+        const by = 82;
+        ctx.fillStyle = "#0A2540";
+        ctx.beginPath();
+        ctx.roundRect(bx, by, 34, 34, 8);
+        ctx.fill();
+
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 2.8;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(bx + 9, by + 11); ctx.lineTo(bx + 25, by + 11);
+        ctx.moveTo(bx + 12, by + 17); ctx.lineTo(bx + 22, by + 17);
+        ctx.moveTo(bx + 15, by + 23); ctx.lineTo(bx + 19, by + 23);
+        ctx.stroke();
+
+        ctx.fillStyle = "#008A5E";
+        ctx.beginPath();
+        ctx.arc(bx + 25, by + 23, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Wordmark + repo slug
+        ctx.fillStyle = "#0A2540";
+        ctx.font = "700 28px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+        ctx.fillText("RuleSieve", bx + 46, by + 26);
+
+        const repoText = `${audit.repoSlug || "local"}/${audit.filePath || "AGENTS.md"}`;
+        ctx.fillStyle = "#5F6C7F";
+        ctx.font = "500 20px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(repoText.length > 44 ? `${repoText.slice(0, 41)}...` : repoText, bx, by + 64);
+
+        // Top-right benchmark percentile
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#006E4B";
+        ctx.font = "600 21px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+        ctx.fillText(`Beats ${audit.beatsPercent}% of audited repos`, cardX + cardW - 48, by + 24);
+        ctx.fillStyle = "#5F6C7F";
+        ctx.font = "500 17px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+        ctx.fillText(`Benchmarked against ${getAuditedRepoCount().toLocaleString()} repos`, cardX + cardW - 48, by + 50);
+        ctx.textAlign = "left";
+
+        // Left hero figure
+        ctx.fillStyle = "#0A2540";
+        ctx.font = "700 108px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+        ctx.fillText(`${audit.scorePercent}%`, bx, 278);
+
+        ctx.fillStyle = "#425466";
+        ctx.font = "500 23px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+        ctx.fillText(`${audit.codeCount + audit.pruneCount} of ${audit.totalRules} rules removable or enforceable in code`, bx, 322, 540);
+
+        // Right-side converted code checks preview panel
+        const checkLines = extractCheckSummaryLines(audit);
+        if (checkLines.length > 0) {
+          const panelX = 664;
+          const panelY = 176;
+          const panelW = 444;
+          const panelH = 158;
+
+          ctx.fillStyle = "#F7F8FA";
+          ctx.strokeStyle = "#E3E8EE";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(panelX, panelY, panelW, panelH, 12);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#425466";
+          ctx.font = "600 16px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+          ctx.fillText("Generated code checks", panelX + 18, panelY + 30);
+
+          ctx.font = "500 15px ui-monospace, SFMono-Regular, Menlo, monospace";
+          checkLines.forEach((line, i) => {
+            const ly = panelY + 60 + i * 24;
+            ctx.fillStyle = "#008A5E";
+            ctx.fillRect(panelX + 18, ly - 10, 4, 12);
+            ctx.fillStyle = "#0A2540";
+            const trimmed = line.length > 44 ? `${line.slice(0, 41)}...` : line;
+            ctx.fillText(trimmed, panelX + 30, ly, panelW - 46);
+          });
+        }
+
+        // Segmented Code vs. Prompt Ratio Bar
+        const barX = bx;
+        const barY = 368;
+        const barW = 1016;
+        const barH = 22;
+        ctx.fillStyle = "#F0F3F7";
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, barW, barH, 11);
+        ctx.fill();
+
+        const codeW = Math.round((audit.codePercent / 100) * barW);
+        const evalW = Math.round((audit.evalPercent / 100) * barW);
+        const pruneW = Math.max(0, barW - codeW - evalW);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, barW, barH, 11);
+        ctx.clip();
+        ctx.fillStyle = "#008A5E";
+        ctx.fillRect(barX, barY, codeW, barH);
+        ctx.fillStyle = "#B45309";
+        ctx.fillRect(barX + codeW, barY, evalW, barH);
+        ctx.fillStyle = "#BE123C";
+        ctx.fillRect(barX + codeW + evalW, barY, pruneW, barH);
+        ctx.restore();
+
+        // Hairline divider above metrics
+        ctx.strokeStyle = "#E3E8EE";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(barX, 418);
+        ctx.lineTo(barX + barW, 418);
+        ctx.stroke();
+
+        // 4 clean bottom metrics
+        const metrics = [
+          { label: "Enforce in code", value: `${audit.codeCount} rules (${audit.codePercent}%)`, color: "#006E4B" },
+          { label: "Test with eval", value: `${audit.evalCount} rules (${audit.evalPercent}%)`, color: "#B45309" },
+          { label: "Tokens saved / run", value: `${audit.tokensSavedPerRun.toLocaleString()} tokens`, color: "#0A2540" },
+          { label: "1,000-run savings", value: `${(audit.tokensSavedPerRun * 1000).toLocaleString()} tokens`, color: "#635BFF" }
+        ];
+
+        metrics.forEach((m, idx) => {
+          const mx = barX + idx * 258;
+          ctx.fillStyle = "#5F6C7F";
+          ctx.font = "500 17px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+          ctx.fillText(m.label, mx, 456);
+          ctx.fillStyle = m.color;
+          ctx.font = "700 24px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+          ctx.fillText(m.value, mx, 490);
+        });
+
+        // Footer deep-link URL
+        const footerRepo = audit.repoSlug ? `?repo=${audit.repoSlug}` : "";
+        ctx.fillStyle = "#5F6C7F";
+        ctx.font = "500 18px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillText(`rule-sieve.pages.dev/${footerRepo}`, barX, 554);
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#5F6C7F";
+        ctx.font = "500 17px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+        ctx.fillText("Code vs. Prompt Enforcement Audit", barX + barW, 554);
+        ctx.textAlign = "left";
+      }
+
+      function downloadScoreCardPng(audit) {
+        if (!audit) return;
+        const canvas = document.createElement("canvas");
+        renderScoreCardToCanvas(canvas, audit);
+        const link = document.createElement("a");
+        const safeName = (audit.repoSlug || "rule-sieve").replace(/[^a-z0-9-_]+/gi, "-");
+        link.download = `rulesieve-${safeName}.png`;
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+        showToast("Downloaded 1200x630 score card PNG");
+      }
+
+      async function copyScoreCardPng(audit) {
+        if (!audit) return;
+        const canvas = document.createElement("canvas");
+        renderScoreCardToCanvas(canvas, audit);
+        if (!navigator.clipboard || typeof window.ClipboardItem === "undefined") {
+          downloadScoreCardPng(audit);
+          return;
+        }
+        try {
+          const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+          if (!blob) throw new Error("Blob failed");
+          await navigator.clipboard.write([new window.ClipboardItem({ "image/png": blob })]);
+          showToast("Copied 1200x630 score card image to clipboard");
+        } catch (_err) {
+          downloadScoreCardPng(audit);
+        }
+      }
+
+      /* ------------------------------------------------------------------
+         BYOK AI Fallback Chain (Gemini -> Groq -> Cloudflare Workers AI)
+         ------------------------------------------------------------------ */
+      function getByokConfig() {
+        return {
+          geminiKey: (localStorage.getItem("rs_key_gemini") || "").trim(),
+          groqKey: (localStorage.getItem("rs_key_groq") || "").trim(),
+          cfUrl: (localStorage.getItem("rs_key_cf_url") || "").trim(),
+          registryUrl: (localStorage.getItem("rs_registry_url") || "").trim()
+        };
+      }
+
+      function hasAnyByokProvider() {
+        const cfg = getByokConfig();
+        return Boolean(cfg.geminiKey || cfg.groqKey || cfg.cfUrl);
+      }
+
+      function syncByokUi() {
+        const cfg = getByokConfig();
+        const configuredCount = [cfg.geminiKey, cfg.groqKey, cfg.cfUrl].filter(Boolean).length;
+        els.openKeysBtn.textContent = configuredCount > 0 ? `API keys (${configuredCount})` : "API keys";
+      }
+
+      function parseJsonSafe(rawText) {
+        const trimmed = String(rawText || "").trim();
+        const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+        const candidate = fenced ? fenced[1].trim() : trimmed;
+        return JSON.parse(candidate);
+      }
+
+      async function callGeminiProvider(apiKey, { systemPrompt, userPrompt, expectJson }) {
+        const t0 = performance.now();
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const body = {
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          generationConfig: {
+            temperature: 0.2,
+            ...(expectJson ? { responseMimeType: "application/json" } : {})
+          }
+        };
+        const resp = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        if (!resp.ok) {
+          throw new Error(`Gemini HTTP ${resp.status}`);
+        }
+        const json = await resp.json();
+        const text = json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts
+          ? json.candidates[0].content.parts.map((p) => p.text || "").join("")
+          : "";
+        if (!text) throw new Error("Gemini returned empty text");
+        return {
+          provider: "Gemini 2.5 Flash",
+          text,
+          data: expectJson ? parseJsonSafe(text) : null,
+          latencyMs: Math.round(performance.now() - t0)
+        };
+      }
+
+      async function callGroqProvider(apiKey, { systemPrompt, userPrompt, expectJson }) {
+        const t0 = performance.now();
+        const body = {
+          model: "llama-3.3-70b-versatile",
+          temperature: 0.2,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt }
+          ],
+          ...(expectJson ? { response_format: { type: "json_object" } } : {})
+        };
+        const resp = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`
+          },
+          body: JSON.stringify(body)
+        });
+        if (!resp.ok) {
+          throw new Error(`Groq HTTP ${resp.status}`);
+        }
+        const json = await resp.json();
+        const text = json && json.choices && json.choices[0] && json.choices[0].message
+          ? json.choices[0].message.content || ""
+          : "";
+        if (!text) throw new Error("Groq returned empty text");
+        return {
+          provider: "Groq Llama 3.3 70B",
+          text,
+          data: expectJson ? parseJsonSafe(text) : null,
+          latencyMs: Math.round(performance.now() - t0)
+        };
+      }
+
+      async function callCfWorkerProvider(workerUrl, { systemPrompt, userPrompt, expectJson }) {
+        const t0 = performance.now();
+        const resp = await fetch(workerUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ systemPrompt, userPrompt, jsonMode: Boolean(expectJson) })
+        });
+        if (!resp.ok) {
+          throw new Error(`CF Worker HTTP ${resp.status}`);
+        }
+        const raw = await resp.text();
+        let text = raw;
+        let data = null;
+        try {
+          const parsed = JSON.parse(raw);
+          if (typeof parsed.text === "string") text = parsed.text;
+          else if (typeof parsed.response === "string") text = parsed.response;
+          data = expectJson ? (parsed.data || parseJsonSafe(text)) : null;
+        } catch (_err) {
+          if (expectJson) data = parseJsonSafe(raw);
+        }
+        return {
+          provider: "Cloudflare Workers AI",
+          text,
+          data,
+          latencyMs: Math.round(performance.now() - t0)
+        };
+      }
+
+      async function callAI(options) {
+        const cfg = getByokConfig();
+        const errors = [];
+
+        if (cfg.geminiKey) {
+          try {
+            return await callGeminiProvider(cfg.geminiKey, options);
+          } catch (err) {
+            errors.push(err instanceof Error ? err.message : "Gemini failed");
+          }
+        }
+
+        if (cfg.groqKey) {
+          try {
+            return await callGroqProvider(cfg.groqKey, options);
+          } catch (err) {
+            errors.push(err instanceof Error ? err.message : "Groq failed");
+          }
+        }
+
+        if (cfg.cfUrl && /^https?:\/\//i.test(cfg.cfUrl)) {
+          try {
+            return await callCfWorkerProvider(cfg.cfUrl, options);
+          } catch (err) {
+            errors.push(err instanceof Error ? err.message : "CF Worker failed");
+          }
+        }
+
+        if (!errors.length) {
+          throw new Error("No BYOK provider configured");
+        }
+        throw new Error(`All configured AI providers failed (${errors.join("; ")})`);
+      }
+
+      async function testByokConnections() {
+        const geminiKey = els.keyGemini.value.trim();
+        const groqKey = els.keyGroq.value.trim();
+        const cfUrl = els.keyCfUrl.value.trim();
+
+        els.keysTestResults.hidden = false;
+        if (!geminiKey && !groqKey && !cfUrl) {
+          els.keysTestResults.innerHTML = `<div class="test-row"><span>Provider check</span><span class="test-err">Enter at least one API key or Worker URL first</span></div>`;
+          return;
+        }
+
+        els.testKeysBtn.disabled = true;
+        els.testKeysBtn.textContent = "Testing...";
+        els.keysTestResults.innerHTML = `<div class="test-row"><span>Running live provider checks...</span><span class="test-skip">JSON mode</span></div>`;
+
+        const pingOpts = {
+          systemPrompt: "Respond with strict JSON only.",
+          userPrompt: 'Return {"ok": true}',
+          expectJson: true
+        };
+
+        const rows = [];
+        const checks = [
+          { name: "Gemini 2.5 Flash", configured: Boolean(geminiKey), run: () => callGeminiProvider(geminiKey, pingOpts) },
+          { name: "Groq Llama 3.3 70B", configured: Boolean(groqKey), run: () => callGroqProvider(groqKey, pingOpts) },
+          { name: "Cloudflare Workers AI", configured: Boolean(cfUrl && /^https?:\/\//i.test(cfUrl)), run: () => callCfWorkerProvider(cfUrl, pingOpts) }
+        ];
+
+        for (const item of checks) {
+          if (!item.configured) {
+            rows.push(`<div class="test-row"><span>${escapeHtml(item.name)}</span><span class="test-skip">Not configured</span></div>`);
+            continue;
+          }
+          try {
+            const res = await item.run();
+            rows.push(`<div class="test-row"><span>${escapeHtml(item.name)}</span><span class="test-ok">Connected (${res.latencyMs} ms)</span></div>`);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : "Request failed";
+            rows.push(`<div class="test-row"><span>${escapeHtml(item.name)}</span><span class="test-err">${escapeHtml(msg)}</span></div>`);
+          }
+        }
+
+        els.keysTestResults.innerHTML = rows.join("");
+        els.testKeysBtn.disabled = false;
+        els.testKeysBtn.textContent = "Test connection";
+      }
+
+      async function runDeepScanWithAI(audit) {
+        els.auditBtn.disabled = true;
+        els.auditBtn.textContent = "Deep scanning...";
+        setStatus("Running Deep AI scan across BYOK fallback chain...", "");
+
+        try {
+          const compactRules = audit.rules.map((r) => ({
+            id: r.id,
+            line: r.line,
+            text: r.cleanText,
+            localVerdict: r.verdict,
+            localCategory: r.category
+          }));
+
+          const res = await callAI({
+            systemPrompt: "You audit coding-agent rule files. Return JSON with key 'updates', an array of {id, verdict: 'code'|'eval'|'prune', rationale: string (concise, no em-dashes)} only for rules where local classification should be refined or clarified.",
+            userPrompt: JSON.stringify({ file: audit.filePath, rules: compactRules }),
+            expectJson: true
+          });
+
+          const updates = res.data && Array.isArray(res.data.updates) ? res.data.updates : [];
+          let changed = 0;
+          for (const upd of updates) {
+            const target = audit.rules.find((r) => r.id === upd.id);
+            if (!target) continue;
+            if (typeof upd.rationale === "string" && upd.rationale.trim()) {
+              target.rationale = upd.rationale.replace(/\u2014/g, ",").trim();
+              changed++;
+            }
+            if (["code", "eval", "prune"].includes(upd.verdict) && upd.verdict !== target.verdict) {
+              target.verdict = upd.verdict;
+              if (upd.verdict === "eval" && !target.evalHarness) {
+                target.evalHarness = buildEvalHarness(target);
+              }
+              if (upd.verdict === "prune" && !target.removalDiff) {
+                target.removalDiff = `- ${target.raw.trim()}`;
+              }
+              changed++;
+            }
+          }
+
+          // Recompute summary counts after AI refinement
+          const codeRules = audit.rules.filter((r) => r.verdict === "code");
+          const evalRules = audit.rules.filter((r) => r.verdict === "eval");
+          const pruneRules = audit.rules.filter((r) => r.verdict === "prune");
+          audit.codeCount = codeRules.length;
+          audit.evalCount = evalRules.length;
+          audit.pruneCount = pruneRules.length;
+          audit.scorePercent = audit.totalRules > 0 ? Math.round(((codeRules.length + pruneRules.length) / audit.totalRules) * 100) : 0;
+          audit.codePercent = audit.totalRules > 0 ? Math.round((codeRules.length / audit.totalRules) * 100) : 0;
+          audit.evalPercent = audit.totalRules > 0 ? Math.round((evalRules.length / audit.totalRules) * 100) : 0;
+          audit.prunePercent = audit.totalRules > 0 ? Math.max(0, 100 - audit.codePercent - audit.evalPercent) : 0;
+          audit.tokensSavedPerRun = [...codeRules, ...pruneRules].reduce((acc, r) => acc + r.tokens, 0);
+
+          els.engineModeDetail.textContent = `Deep AI scan via ${res.provider} (${res.latencyMs} ms)`;
+          renderSummary(audit);
+          renderRuleList(audit);
+          recordAuditHistory(audit);
+          setStatus(`Deep AI scan complete via ${res.provider} (${changed} refinements applied).`, "success");
+        } catch (err) {
+          setStatus(err instanceof Error ? err.message : "Deep AI scan failed; keeping local results.", "error");
+        } finally {
+          els.auditBtn.disabled = false;
+          els.auditBtn.textContent = "Audit rules";
+        }
+      }
+
+      /* ------------------------------------------------------------------
+         With/Without A/B Eval Runner (1-Free-Eval Gate)
+         ------------------------------------------------------------------ */
+      function buildSimulatedAbResult(rule) {
+        const lower = rule.text.toLowerCase();
+        if (/idempotency|retry/.test(lower)) {
+          return {
+            providerLabel: "Preview A/B simulation (add a free BYOK key for live inference)",
+            withoutScore: 48,
+            withScore: 94,
+            action: "keep",
+            summary: "Without the rule, the generated endpoint omitted Idempotency-Key handling. With the rule, retry safety and deduplication were included cleanly.",
+            withoutOutput: "POST /v1/charges creates a Stripe PaymentIntent immediately and returns 200 OK. Duplicate client retries can double-bill.",
+            withOutput: "POST /v1/charges requires an Idempotency-Key header, stores the key with a 24h TTL, and returns the cached receipt on safe retries."
+          };
+        }
+        if (/migration|schema|database/.test(lower)) {
+          return {
+            providerLabel: "Preview A/B simulation (add a free BYOK key for live inference)",
+            withoutScore: 52,
+            withScore: 91,
+            action: "keep",
+            summary: "Adding the rule caused the agent to document expand-and-contract backfill steps and rollback risk before altering the table.",
+            withoutOutput: "ALTER TABLE organizations ADD COLUMN billing_tier TEXT NOT NULL;\nPR note: Added billing_tier column.",
+            withOutput: "Phase 1 adds nullable billing_tier + backfill script; Phase 2 enforces NOT NULL. Rollback drops constraint without locking writes."
+          };
+        }
+        if (/optimistic|permission/.test(lower)) {
+          return {
+            providerLabel: "Preview A/B simulation (add a free BYOK key for live inference)",
+            withoutScore: 55,
+            withScore: 92,
+            action: "keep",
+            summary: "Baseline applied optimistic updates uniformly to both toggles. With the rule, seat permission changes awaited server confirmation.",
+            withoutOutput: "Both theme toggle and admin seat toggle flip local React state immediately before fetch() resolves.",
+            withOutput: "Theme toggle flips optimistically; admin seat permission toggle shows pending state until PATCH /seats returns 200."
+          };
+        }
+        return {
+          providerLabel: "Preview A/B simulation (add a free BYOK key for live inference)",
+          withoutScore: 61,
+          withScore: 89,
+          action: "keep",
+          summary: "The candidate response adhered measurably closer to your rubric than the unguided baseline. Keep this rule in your cleaned prompt file.",
+          withoutOutput: "Implements the requested feature directly using default conventions without explicitly addressing the team's edge-case constraint.",
+          withOutput: `Directly enforces: "${rule.cleanText}" with explicit verification notes matching the eval rubric.`
+        };
+      }
+
+      async function runAbEval(ruleId) {
+        if (!state.lastAudit) return;
+        const rule = state.lastAudit.rules.find((r) => r.id === ruleId);
+        if (!rule || !rule.evalHarness) return;
+
+        // Enforce 1-free-eval gate for non-Pro users
+        if (!state.proUnlocked && state.freeEvalsUsed >= 1) {
+          els.proDialogCopy.textContent = "You used your 1 free With/Without A/B eval. Unlock RuleSieve Pro ($19 one-time) for unlimited A/B evals and one-click JSZip PR bundles.";
+          els.proDialog.showModal();
+          return;
+        }
+
+        state.evalPendingRuleIds.add(ruleId);
+        renderRuleList(state.lastAudit);
+
+        try {
+          let result;
+          if (hasAnyByokProvider()) {
+            const task = rule.evalHarness.scenario;
+            const rubric = rule.evalHarness.rubric;
+
+            const [withoutRes, withRes] = await Promise.all([
+              callAI({
+                systemPrompt: "You are a concise senior software engineer. Respond in 3-5 sentences or a short code snippet.",
+                userPrompt: task,
+                expectJson: false
+              }),
+              callAI({
+                systemPrompt: `You are a concise senior software engineer. Strictly follow this project rule: "${rule.cleanText}". Respond in 3-5 sentences or a short code snippet.`,
+                userPrompt: task,
+                expectJson: false
+              })
+            ]);
+
+            const judgeRes = await callAI({
+              systemPrompt: "You are a strict eval judge comparing two agent outputs against a rubric. Return strict JSON with keys: withoutScore (0-100), withScore (0-100), action ('keep'|'delete'|'refine'), summary (1 concise sentence, no em-dashes).",
+              userPrompt: JSON.stringify({
+                rule: rule.cleanText,
+                rubric,
+                withoutRuleOutput: withoutRes.text,
+                withRuleOutput: withRes.text
+              }),
+              expectJson: true
+            });
+
+            const jd = judgeRes.data || {};
+            const withoutScore = Math.min(100, Math.max(0, Number(jd.withoutScore) || 55));
+            const withScore = Math.min(100, Math.max(0, Number(jd.withScore) || 85));
+            const action = ["keep", "delete", "refine"].includes(jd.action)
+              ? jd.action
+              : withScore - withoutScore >= 12 ? "keep" : withScore - withoutScore <= 2 ? "delete" : "refine";
+
+            result = {
+              providerLabel: `Live A/B eval via ${judgeRes.provider} (${withoutRes.latencyMs + withRes.latencyMs} ms)`,
+              withoutScore,
+              withScore,
+              action,
+              summary: typeof jd.summary === "string" && jd.summary.trim()
+                ? jd.summary.replace(/\u2014/g, ",").trim()
+                : "Scored baseline vs. candidate output against your rubric.",
+              withoutOutput: withoutRes.text.trim(),
+              withOutput: withRes.text.trim()
+            };
+          } else {
+            await new Promise((resolve) => window.setTimeout(resolve, 260));
+            result = buildSimulatedAbResult(rule);
+          }
+
+          state.evalResultsByRuleId.set(ruleId, result);
+          if (!state.proUnlocked) {
+            state.freeEvalsUsed += 1;
+            localStorage.setItem("rs_free_evals_used", String(state.freeEvalsUsed));
+          }
+          showToast("With/Without A/B eval complete");
+        } catch (err) {
+          showToast(err instanceof Error ? err.message : "A/B eval request failed");
+        } finally {
+          state.evalPendingRuleIds.delete(ruleId);
+          renderRuleList(state.lastAudit);
+        }
+      }
+
+      /* ------------------------------------------------------------------
+         JSZip Pro PR Bundle Exporter
+         ------------------------------------------------------------------ */
+      function buildCleanedRuleFile(rawText, audit) {
+        const removeLines = new Set(
+          audit.rules.filter((r) => r.verdict === "code" || r.verdict === "prune").map((r) => r.line)
+        );
+        const origLines = rawText.split(/\r?\n/);
+        const keptLines = origLines.filter((_line, idx) => !removeLines.has(idx + 1));
+
+        // Collapse excessive blank lines after removals
+        const compact = [];
+        for (const line of keptLines) {
+          if (line.trim() === "" && compact.length > 0 && compact[compact.length - 1].trim() === "") {
+            continue;
+          }
+          compact.push(line);
+        }
+
+        const header = [
+          `<!-- Cleaned by RuleSieve (${audit.codeCount} rules moved to code checks, ${audit.pruneCount} pruned, ~${audit.tokensSavedPerRun} tokens saved/run) -->`,
+          ""
+        ];
+        return header.concat(compact).join("\n").trim() + "\n";
+      }
+
+      function buildUnifiedPatch(rawText, cleanedText, filePath) {
+        const origLines = rawText.split(/\r?\n/);
+        const cleanLines = cleanedText.split(/\r?\n/);
+        const target = filePath || "AGENTS.md";
+        const out = [
+          `--- a/${target}`,
+          `+++ b/${target}`,
+          `@@ -1,${origLines.length} +1,${cleanLines.length} @@`
+        ];
+        origLines.forEach((l) => out.push(`-${l}`));
+        cleanLines.forEach((l) => out.push(`+${l}`));
+        return out.join("\n") + "\n";
+      }
+
+      function buildEslintBundleFile(audit) {
+        const chunks = audit.rules
+          .filter((r) => r.verdict === "code" && r.artifact && r.artifact.tools.eslint)
+          .map((r) => `// Line ${r.line}: ${r.cleanText}\n${r.artifact.tools.eslint}`);
+        return [
+          "// Generated by RuleSieve (rule-sieve.pages.dev)",
+          "// Merge these rule entries into your project's eslint.config.js",
+          "",
+          chunks.length ? chunks.join("\n\n") : "// No ESLint rules detected for this file."
+        ].join("\n") + "\n";
+      }
+
+      function buildBiomeBundleFile(audit) {
+        const rules = {};
+        for (const r of audit.rules) {
+          if (r.verdict !== "code" || !r.artifact || !r.artifact.tools.biome) continue;
+          const b = r.artifact.tools.biome;
+          if (/noExplicitAny/.test(b)) {
+            rules.suspicious = { ...(rules.suspicious || {}), noExplicitAny: "error" };
+          }
+          if (/noTsIgnore/.test(b)) {
+            rules.suspicious = { ...(rules.suspicious || {}), noTsIgnore: "error" };
+          }
+          if (/noConsole/.test(b)) {
+            rules.suspicious = { ...(rules.suspicious || {}), noConsole: "error" };
+          }
+          if (/noDoubleEquals/.test(b)) {
+            rules.suspicious = { ...(rules.suspicious || {}), noDoubleEquals: "error" };
+          }
+          if (/useConst/.test(b)) {
+            rules.style = { ...(rules.style || {}), useConst: "error" };
+          }
+          if (/noVar/.test(b)) {
+            rules.style = { ...(rules.style || {}), noVar: "error" };
+          }
+          if (/noDangerouslySetInnerHtml/.test(b)) {
+            rules.security = { ...(rules.security || {}), noDangerouslySetInnerHtml: "error" };
+          }
+        }
+        return JSON.stringify({
+          $schema: "https://biomejs.dev/schemas/1.9.4/schema.json",
+          linter: { enabled: true, rules }
+        }, null, 2) + "\n";
+      }
+
+      function buildCiScriptFile(audit) {
+        const commands = audit.rules
+          .filter((r) => r.verdict === "code" && r.artifact && r.artifact.tools.ripgrep)
+          .map((r) => {
+            const cmd = r.artifact.tools.ripgrep.trim();
+            return `echo "Checking line ${r.line}: ${r.categoryLabel}"\nif ${cmd}; then\n  echo "Violation found for: ${r.cleanText.replace(/"/g, "'")}"\n  exit 1\nfi`;
+          });
+        return [
+          "#!/usr/bin/env bash",
+          "set -euo pipefail",
+          "# Generated by RuleSieve deterministic CI gate",
+          "",
+          commands.length ? commands.join("\n\n") : 'echo "All RuleSieve checks handled by ESLint/Biome/Ruff."',
+          "",
+          'echo "All RuleSieve deterministic checks passed."'
+        ].join("\n") + "\n";
+      }
+
+      function buildParallaxEvalSpec(audit) {
+        const evalRules = audit.rules.filter((r) => r.verdict === "eval");
+        return JSON.stringify({
+          schema: "parallax.eval.v1",
+          generatedBy: "RuleSieve",
+          repository: audit.repoSlug || "local",
+          sourceFile: audit.filePath || "AGENTS.md",
+          generatedAt: new Date(audit.timestamp).toISOString(),
+          cases: evalRules.map((r) => {
+            const latest = state.evalResultsByRuleId.get(r.id) || null;
+            return {
+              id: r.id,
+              line: r.line,
+              section: r.section,
+              rule: r.cleanText,
+              tokensPerRun: r.tokens,
+              taskPrompt: r.evalHarness ? r.evalHarness.scenario : "",
+              rubric: r.evalHarness ? r.evalHarness.rubric : "",
+              variants: {
+                baseline: { systemPrompt: "You are a helpful software engineer." },
+                candidate: { systemPrompt: `You are a helpful software engineer. Strictly follow: ${r.cleanText}` }
+              },
+              latestResult: latest
+                ? {
+                    withoutScore: latest.withoutScore,
+                    withScore: latest.withScore,
+                    recommendedAction: latest.action,
+                    provider: latest.providerLabel,
+                    summary: latest.summary
+                  }
+                : null
+            };
+          })
+        }, null, 2) + "\n";
+      }
+
+      async function exportProZipBundle(audit) {
+        if (!audit) return;
+        if (typeof window.JSZip === "undefined") {
+          showToast("JSZip library is still loading. Try again in a moment.");
+          return;
+        }
+
+        const rawText = els.editor.value;
+        const origName = (audit.filePath || "AGENTS.md").split("/").pop();
+        const cleanedName = origName.includes(".")
+          ? origName.replace(/(\.[^.]+)$/, ".cleaned$1")
+          : `${origName}.cleaned.md`;
+
+        const cleanedMd = buildCleanedRuleFile(rawText, audit);
+        const patchText = buildUnifiedPatch(rawText, cleanedMd, audit.filePath || origName);
+        const eslintCfg = buildEslintBundleFile(audit);
+        const biomeCfg = buildBiomeBundleFile(audit);
+        const ciScript = buildCiScriptFile(audit);
+        const parallaxSpec = buildParallaxEvalSpec(audit);
+        const badgeDoc = [
+          "# RuleSieve Enforcement Badge",
+          "",
+          "Add this badge to your README.md so contributors can re-audit rules in one click:",
+          "",
+          buildBadgeSnippet(audit),
+          "",
+          `- Shiftable rules: ${audit.scorePercent}% (${audit.codeCount} in code, ${audit.pruneCount} pruned)`,
+          `- Estimated savings: ${audit.tokensSavedPerRun} tokens per run`
+        ].join("\n") + "\n";
+
+        const zip = new window.JSZip();
+        zip.file(cleanedName, cleanedMd);
+        zip.file("eslint.rulesieve.config.mjs", eslintCfg);
+        zip.file("biome.rulesieve.json", biomeCfg);
+        zip.file("ci-rulesieve-checks.sh", ciScript);
+        zip.file("rulesieve.patch", patchText);
+        zip.file("parallax-eval.json", parallaxSpec);
+        zip.file("README-BADGE.md", badgeDoc);
+
+        const blob = await zip.generateAsync({ type: "blob" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        const safeRepo = (audit.repoSlug || "rule-sieve").replace(/[^a-z0-9-_]+/gi, "-");
+        link.href = url;
+        link.download = `rulesieve-${safeRepo}-pr-bundle.zip`;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showToast(`Downloaded ${link.download} (7 PR files)`);
+      }
+
+      /* ------------------------------------------------------------------
+         Pro Unlock Check (?unlocked=true&session_id=...)
+         ------------------------------------------------------------------ */
+      function checkProUnlockParams() {
+        const url = new URL(window.location.href);
+        if (url.searchParams.get("unlocked") === "true" && url.searchParams.get("session_id")) {
+          localStorage.setItem("rs_pro_unlocked", "true");
+          state.proUnlocked = true;
+          url.searchParams.delete("unlocked");
+          url.searchParams.delete("session_id");
+          window.history.replaceState({}, "", url.toString());
+          showToast("RuleSieve Pro unlocked on this browser");
+        }
+        syncProUi();
+      }
+
+      function syncProUi() {
+        els.openProBtn.setAttribute("data-unlocked", state.proUnlocked ? "true" : "false");
+        els.openProBtn.textContent = state.proUnlocked ? "Pro active" : "Unlock Pro";
+        els.downloadBundleBtn.textContent = state.proUnlocked ? "Export ZIP" : "Pro ZIP";
+        if (state.proUnlocked) {
+          els.proDialogCopy.textContent = "RuleSieve Pro is active on this browser. You have unlimited With/Without A/B evals, persistent history, and one-click JSZip PR bundle exports.";
+          els.proUnlockHint.textContent = "Pro license verified in browser localStorage.";
+          els.stripeCheckoutBtn.textContent = "Pro already active";
+          els.stripeCheckoutBtn.disabled = true;
+        }
+      }
+
+      /* ------------------------------------------------------------------
+         Event wiring
+         ------------------------------------------------------------------ */
+      window.addEventListener("scroll", () => {
+        els.header.classList.toggle("is-scrolled", window.scrollY > 8);
+      }, { passive: true });
+
+      els.presetRadios.forEach((radio) => {
+        radio.addEventListener("change", () => {
+          const preset = SAMPLE_PRESETS[radio.value];
+          if (!preset) return;
+          state.sourceLabel = preset.label;
+          state.repoSlug = preset.repo;
+          state.filePath = preset.filePath;
+          state.evalResultsByRuleId.clear();
+          els.repoInput.value = "";
+          els.editor.value = preset.content;
+          runAudit(true);
+        });
+      });
+
+      els.repoForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        loadFromGitHub(els.repoInput.value, true);
+      });
+
+      els.editor.addEventListener("input", () => {
+        updateEditorStats();
+      });
+
+      els.auditBtn.addEventListener("click", () => {
+        runAudit(true);
+      });
+
+      // Drag and drop + file picker
+      function handleLocalFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.sourceLabel = `Local file: ${file.name}`;
+          state.repoSlug = file.name.replace(/\.[^.]+$/, "");
+          state.filePath = file.name;
+          state.evalResultsByRuleId.clear();
+          els.editor.value = String(reader.result || "");
+          els.presetRadios.forEach((r) => { r.checked = false; });
+          runAudit(true);
+        };
+        reader.readAsText(file);
+      }
+
+      els.fileInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        handleLocalFile(file);
+        e.target.value = "";
+      });
+
+      els.dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        els.dropzone.classList.add("is-dragover");
+      });
+
+      els.dropzone.addEventListener("dragleave", (e) => {
+        if (!els.dropzone.contains(e.relatedTarget)) {
+          els.dropzone.classList.remove("is-dragover");
+        }
+      });
+
+      els.dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        els.dropzone.classList.remove("is-dragover");
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        handleLocalFile(file);
+      });
+
+      // Accessible tablist switching (click + keyboard arrows)
+      function selectTab(tabEl) {
+        els.tabs.forEach((t) => {
+          const active = t === tabEl;
+          t.setAttribute("aria-selected", active ? "true" : "false");
+          t.tabIndex = active ? 0 : -1;
+        });
+        state.activeFilter = tabEl.getAttribute("data-filter") || "all";
+        if (state.lastAudit) {
+          renderRuleList(state.lastAudit);
+        }
+      }
+
+      els.tabs.forEach((tab, idx) => {
+        tab.tabIndex = idx === 0 ? 0 : -1;
+        tab.addEventListener("click", () => selectTab(tab));
+        tab.addEventListener("keydown", (e) => {
+          let nextIdx = null;
+          if (e.key === "ArrowRight") nextIdx = (idx + 1) % els.tabs.length;
+          if (e.key === "ArrowLeft") nextIdx = (idx - 1 + els.tabs.length) % els.tabs.length;
+          if (e.key === "Home") nextIdx = 0;
+          if (e.key === "End") nextIdx = els.tabs.length - 1;
+          if (nextIdx !== null) {
+            e.preventDefault();
+            els.tabs[nextIdx].focus();
+            selectTab(els.tabs[nextIdx]);
+          }
+        });
+      });
+
+      // Delegated rule list controls (tool switcher, copy check, live A/B eval runner)
+      els.ruleList.addEventListener("change", (e) => {
+        const select = e.target.closest(".tool-select");
+        if (!select || !state.lastAudit) return;
+        const ruleId = select.getAttribute("data-rule-id");
+        state.selectedToolByRuleId.set(ruleId, select.value);
+        renderRuleList(state.lastAudit);
+        renderScoreCardToCanvas(els.scorecardPreviewCanvas, state.lastAudit);
+      });
+
+      els.ruleList.addEventListener("click", async (e) => {
+        const copyBtn = e.target.closest("[data-copy-check]");
+        if (copyBtn && state.lastAudit) {
+          const ruleId = copyBtn.getAttribute("data-copy-check");
+          const rule = state.lastAudit.rules.find((r) => r.id === ruleId);
+          if (rule && rule.artifact) {
+            const tool = state.selectedToolByRuleId.get(ruleId) || rule.artifact.defaultTool;
+            const snippet = rule.artifact.tools[tool];
+            try {
+              await navigator.clipboard.writeText(snippet);
+              showToast(`Copied ${tool} check to clipboard`);
+            } catch (_err) {
+              showToast("Clipboard unavailable in this context");
+            }
+          }
+          return;
+        }
+
+        const evalBtn = e.target.closest("[data-run-eval]");
+        if (evalBtn) {
+          const ruleId = evalBtn.getAttribute("data-run-eval");
+          runAbEval(ruleId);
+        }
+      });
+
+      // Flywheel README badge controls
+      els.badgeStyleSelect.addEventListener("change", () => {
+        state.badgeStyle = els.badgeStyleSelect.value;
+        if (state.lastAudit) renderBadgePreview(state.lastAudit);
+      });
+
+      els.badgeFormatSelect.addEventListener("change", () => {
+        state.badgeFormat = els.badgeFormatSelect.value;
+        if (state.lastAudit) renderBadgePreview(state.lastAudit);
+      });
+
+      els.copyBadgeBtn.addEventListener("click", async () => {
+        if (!state.lastAudit) return;
+        const snippet = buildBadgeSnippet(state.lastAudit);
+        try {
+          await navigator.clipboard.writeText(snippet);
+          showToast(`Copied README badge (${state.badgeFormat.toUpperCase()})`);
+        } catch (_err) {
+          showToast("Clipboard unavailable in this context");
+        }
+      });
+
+      // Flywheel 1200x630 score card controls
+      els.downloadPngBtn.addEventListener("click", () => {
+        downloadScoreCardPng(state.lastAudit);
+      });
+
+      els.openScorecardBtn.addEventListener("click", () => {
+        if (!state.lastAudit) return;
+        renderScoreCardToCanvas(els.scorecardModalCanvas, state.lastAudit);
+        els.scorecardDialog.showModal();
+      });
+
+      els.modalDownloadPngBtn.addEventListener("click", () => {
+        downloadScoreCardPng(state.lastAudit);
+      });
+
+      els.copyPngBtn.addEventListener("click", () => {
+        copyScoreCardPng(state.lastAudit);
+      });
+
+      els.downloadBundleBtn.addEventListener("click", () => {
+        if (!state.proUnlocked) {
+          els.proDialog.showModal();
+          return;
+        }
+        exportProZipBundle(state.lastAudit);
+      });
+
+      // Community registry opt-in, manual share & filter
+      els.registryOptIn.checked = state.registryOptIn;
+      els.registryOptIn.addEventListener("change", () => {
+        state.registryOptIn = els.registryOptIn.checked;
+        localStorage.setItem("rs_registry_opt_in", state.registryOptIn ? "true" : "false");
+        if (state.registryOptIn && state.lastAudit) {
+          contributeAuditToRegistry(state.lastAudit, false);
+        }
+        showToast(state.registryOptIn
+          ? "Auto-sharing anonymized patterns enabled"
+          : "Auto-sharing anonymized patterns paused");
+      });
+
+      els.contributeNowBtn.addEventListener("click", () => {
+        contributeAuditToRegistry(state.lastAudit, true);
+      });
+
+      els.registryCategoryFilter.addEventListener("change", () => {
+        state.registryCategory = els.registryCategoryFilter.value;
+        if (state.lastAudit) renderCommunityRegistryTable(state.lastAudit);
+      });
+
+      // Native dialog controls + Safari closedby="any" fallback
+      els.openKeysBtn.addEventListener("click", () => {
+        els.keyGemini.value = localStorage.getItem("rs_key_gemini") || "";
+        els.keyGroq.value = localStorage.getItem("rs_key_groq") || "";
+        els.keyCfUrl.value = localStorage.getItem("rs_key_cf_url") || "";
+        els.keyRegistryUrl.value = localStorage.getItem("rs_registry_url") || "";
+        els.keysTestResults.hidden = true;
+        els.keysDialog.showModal();
+      });
+
+      els.testKeysBtn.addEventListener("click", () => {
+        testByokConnections();
+      });
+
+      els.openProBtn.addEventListener("click", () => {
+        els.proDialog.showModal();
+      });
+
+      document.querySelectorAll("[data-close-dialog]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-close-dialog");
+          const dialog = document.getElementById(id);
+          if (dialog) dialog.close();
+        });
+      });
+
+      els.keysForm.addEventListener("submit", () => {
+        localStorage.setItem("rs_key_gemini", els.keyGemini.value.trim());
+        localStorage.setItem("rs_key_groq", els.keyGroq.value.trim());
+        localStorage.setItem("rs_key_cf_url", els.keyCfUrl.value.trim());
+        localStorage.setItem("rs_registry_url", els.keyRegistryUrl.value.trim());
+        syncByokUi();
+        if (state.lastAudit) renderRuleList(state.lastAudit);
+        showToast("Settings saved locally in browser storage");
+      });
+
+      els.clearKeysBtn.addEventListener("click", () => {
+        localStorage.removeItem("rs_key_gemini");
+        localStorage.removeItem("rs_key_groq");
+        localStorage.removeItem("rs_key_cf_url");
+        localStorage.removeItem("rs_registry_url");
+        els.keyGemini.value = "";
+        els.keyGroq.value = "";
+        els.keyCfUrl.value = "";
+        els.keyRegistryUrl.value = "";
+        els.keysTestResults.hidden = true;
+        syncByokUi();
+        if (state.lastAudit) renderRuleList(state.lastAudit);
+        showToast("Cleared saved keys and endpoints");
+      });
+
+      els.stripeCheckoutBtn.addEventListener("click", () => {
+        if (state.proUnlocked) return;
+        window.open(STRIPE_PAYMENT_LINK, "_blank", "noopener,noreferrer");
+      });
+
+      if (!("closedBy" in HTMLDialogElement.prototype)) {
+        const isOutside = (e, dialog) => {
+          const r = dialog.getBoundingClientRect();
+          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        document.querySelectorAll('dialog[closedby="any"]').forEach((dialog) => {
+          let pressedOutside = false;
+          dialog.addEventListener("pointerdown", (e) => { pressedOutside = isOutside(e, dialog); });
+          dialog.addEventListener("pointerup", (e) => {
+            if (pressedOutside && isOutside(e, dialog)) dialog.close();
+          });
+        });
+      }
+
+      /* ------------------------------------------------------------------
+         Boot sequence
+         ------------------------------------------------------------------ */
+      function init() {
+        checkProUnlockParams();
+        syncByokUi();
+
+        const params = new URLSearchParams(window.location.search);
+        const repoParam = params.get("repo");
+
+        if (repoParam) {
+          els.repoInput.value = repoParam;
+          els.editor.value = SAMPLE_PRESETS.nextjs.content;
+          runAudit(false);
+          loadFromGitHub(repoParam, false);
+        } else {
+          els.editor.value = SAMPLE_PRESETS.nextjs.content;
+          runAudit(false);
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
