@@ -7,7 +7,7 @@ Thank you for helping keep agent rule files lean and verifiable!
 1. Run the RuleSieve CLI on your public repository's rule file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, or `.cursor/rules/*.mdc`):
 
    ```bash
-   npx github:ignatiusmw/rule-sieve --verify --json
+   curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify --json
    ```
 
 2. Fork this repository and add your repository entry to [`leaderboard.json`](./leaderboard.json) following the `rulesieve.leaderboard.v1` schema:

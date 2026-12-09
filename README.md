@@ -21,23 +21,22 @@ Open **[https://rule-sieve.pages.dev/](https://rule-sieve.pages.dev/)** to:
 - Export a free 7-file cleaned PR bundle (`AGENTS.cleaned.md`, ESLint & Biome configs, CI script, unified patch, `parallax-eval.json`, and README badge).
 
 ### 2. Zero-Dependency Local CLI (`cli/rulesieve.mjs`)
-Run locally inside any private repository using Node.js `>=18` built-ins only (`node:fs`, `node:path`, `node:child_process`) with **zero `node_modules` required**:
+Run locally inside any private repository using Node.js `>=18` built-ins only (`node:fs`, `node:path`, `node:child_process`) with **zero cloning and zero `node_modules` required**:
 
 ```bash
-# Run directly in any private repo without cloning
-npx github:ignatiusmw/rule-sieve --verify
+# Run directly in any private repo over HTTPS (Node >=18, zero npm/git required)
+curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify
 
 # Audit a specific rule file
-npx github:ignatiusmw/rule-sieve ./AGENTS.md
+curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - ./AGENTS.md
 
 # Export cleaned rules, repo-accurate check configs, and runnable parallax-eval.json
-npx github:ignatiusmw/rule-sieve --verify --out ./rulesieve-out
+curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify --out ./rulesieve-out
 
-# Machine-readable JSON output + CI gate exit code
-npx github:ignatiusmw/rule-sieve --verify --json --max-code 0
+# Or download once into your repo and run locally
+curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs -o rulesieve.mjs
+node rulesieve.mjs --verify --json --max-code 0
 ```
-
-Or run directly from a local clone (`node cli/rulesieve.mjs --verify`).
 
 **What `cli/rulesieve.mjs` does automatically:**
 - Detects `package.json`, ESLint (`eslint.config.*` flat vs `.eslintrc*` legacy), Biome (`biome.json`), TypeScript (`tsconfig.json`), Python/Ruff (`pyproject.toml`), and rule files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.cursor/rules/*`).
@@ -50,7 +49,7 @@ Or run directly from a local clone (`node cli/rulesieve.mjs --verify`).
 
 Want to benchmark your open-source repository on **[rule-sieve.pages.dev](https://rule-sieve.pages.dev/)**?
 
-1. Run `npx github:ignatiusmw/rule-sieve --verify --json` on your repo's rule file.
+1. Run `curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify --json` on your repo's rule file.
 2. Open a pull request adding your entry to [`leaderboard.json`](./leaderboard.json) (see [`CONTRIBUTING.md`](./CONTRIBUTING.md) for the exact schema). GitHub Actions validates every leaderboard PR automatically.
 
 ---

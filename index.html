@@ -3197,7 +3197,7 @@
               </div>
               <div class="cli-command-bar">
                 <span class="cli-prompt-prefix" aria-hidden="true">$</span>
-                <code class="cli-command-code" id="cli-command-preview">npx github:ignatiusmw/rule-sieve --verify</code>
+                <code class="cli-command-code" id="cli-command-preview">curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify</code>
               </div>
               <div class="cli-utility-row">
                 <span class="cli-badge-mini">
@@ -3645,11 +3645,11 @@
       /* Pro CI Pack destination (swap in your live Stripe Payment Link when ready) */
       const STRIPE_PAYMENT_LINK = "https://github.com/ignatiusmw/rule-sieve/tree/main/pro-pack";
 
-      /* Local CLI quickstart commands (zero-dependency npx execution via package.json bin) */
+      /* Local CLI quickstart commands (verified zero-npm HTTPS one-liner for Node >=18) */
       const CLI_COMMANDS = {
-        verify: "npx github:ignatiusmw/rule-sieve --verify",
-        audit: "npx github:ignatiusmw/rule-sieve ./AGENTS.md",
-        export: "npx github:ignatiusmw/rule-sieve --verify --out ./rulesieve-out"
+        verify: "curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify",
+        audit: "curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - ./AGENTS.md",
+        export: "curl -fsSL https://raw.githubusercontent.com/ignatiusmw/rule-sieve/main/cli/rulesieve.mjs | node --input-type=module - --verify --out ./rulesieve-out"
       };
 
       /* Inline fallback for leaderboard.json (15 audited OSS repo profiles; refreshed live via fetch) */
